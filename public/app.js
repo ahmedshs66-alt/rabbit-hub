@@ -31,6 +31,7 @@ const I18N = {
     samePassword: 'كلمة المرور الجديدة هي نفس الحالية، اختار واحدة مختلفة',
     todayReceipt: 'استلام اليوم', todayDelivery: 'تسليم اليوم', todayMaint: 'صيانة اليوم', todayOps: 'عمليات اليوم',
     area: 'المنطقة', batteries: 'البطاريات', devices: 'الأجهزة', notes: 'ملاحظات (اختياري)',
+    areaBatteriesOnly: 'بطاريات المنطقة دي', onlyWord: 'بس', removeWord: 'شيل',
     save: 'حفظ', saved: 'اتحفظت ✓', total: 'الإجمالي',
     notifyWhatsapp: 'تبليغ واتساب', copyMsg: 'نسخ الرسالة', copied: 'اتنسخت ✓',
     duplicateWarn: 'الحركة دي اتسجلت قبل كده النهاردة في نفس الشفت بواسطة',
@@ -119,6 +120,7 @@ const I18N = {
     samePassword: 'New password is the same as the current one; choose a different one',
     todayReceipt: 'Received today', todayDelivery: 'Delivered today', todayMaint: 'Maintenance today', todayOps: 'Operations today',
     area: 'Area', batteries: 'Batteries', devices: 'Devices', notes: 'Notes (optional)',
+    areaBatteriesOnly: 'Battery types for this area', onlyWord: 'only', removeWord: 'remove',
     save: 'Save', saved: 'Saved ✓', total: 'Total',
     notifyWhatsapp: 'Notify on WhatsApp', copyMsg: 'Copy message', copied: 'Copied ✓',
     duplicateWarn: 'This movement was already recorded today in this shift by',
@@ -185,6 +187,15 @@ const I18N = {
 const AREAS = ['وسط البلد', 'المعادي / زهراء', 'مصر الجديدة', 'المقطم', 'حلوان', 'الرحاب'];
 const BATT = ['N', 'S', 'Y', 'C'];
 const DEV = ['n', 's', 'y', 'c'];
+// Battery types each area deals in (Ahmed, 2026-12-15) — استلام وتسليم.
+// Unlisted areas (حلوان، الرحاب) and maintenance: all types. Devices free.
+const AREA_BATTERIES = {
+  'مصر الجديدة': ['S', 'Y'],
+  'المعادي / زهراء': ['C', 'N'],
+  'وسط البلد': ['N'],
+  'المقطم': ['N'],
+};
+const allowedBatteries = (area) => AREA_BATTERIES[area] || BATT;
 const state = {
   lang: localStorage.getItem('rh_lang') || 'ar',
   token: localStorage.getItem('rh_token') || null,
@@ -237,6 +248,13 @@ async function api(path, opts = {}) {
   return { status: res.status, data };
 }
 function errText(data) {
+  if (data?.error === 'battery_type_not_allowed') {
+    const allowed = (data.allowed || []).join(state.lang === 'ar' ? ' و ' : ', ');
+    const bad = (data.disallowed || []).join(state.lang === 'ar' ? ' و ' : ', ');
+    return state.lang === 'ar'
+      ? `منطقة ${data.area} بطارياتها ${allowed} ${t('onlyWord')}، ${t('removeWord')} ${bad}`
+      : `${data.area} batteries are ${allowed} ${t('onlyWord')}; ${t('removeWord')} ${bad}`;
+  }
   const map = {
     wrong_credentials: 'wrongCredentials', no_shift_open: 'noShiftOpen', shift_not_open: 'shiftNotOpen',
     location_required: 'locationRequired', outside_warehouse: 'outsideWarehouse',
@@ -525,7 +543,7 @@ async function showHome() {
 // ---------------- steppers ----------------
 function stepperRows(prefix, keys, values = {}) {
   return keys.map((k) => `
-    <div class="stepper">
+    <div class="stepper" data-stepper="${prefix}-${k}">
       <span class="letter">${k}</span>
       <span class="sp"></span>
       <button type="button" onclick="step('${prefix}-${k}',-1)">−</button>
@@ -597,8 +615,9 @@ function showMovement(type, existing = null) {
     <div class="card">
       <div id="form-err"></div>
       ${type !== 'maintenance' ? `<div class="field"><label>${t('area')}</label>
-        <div class="select-box"><select id="mv-area">${AREAS.map((a) => `<option${existing?.area === a ? ' selected' : ''}>${a}</option>`).join('')}</select></div></div>` : ''}
+        <div class="select-box"><select id="mv-area" onchange="applyAreaBatteries()">${AREAS.map((a) => `<option${existing?.area === a ? ' selected' : ''}>${a}</option>`).join('')}</select></div></div>` : ''}
       <h3>${t('batteries')}</h3>
+      <div id="mv-batt-hint" class="muted"></div>
       ${stepperRows('mv-b', BATT, existing?.batteries)}
       <h3 style="margin-top:16px">${t('devices')}</h3>
       ${stepperRows('mv-d', DEV, existing?.devices)}
@@ -607,8 +626,31 @@ function showMovement(type, existing = null) {
       <button class="btn" id="mv-save" onclick="saveMovement('${type}',false,'${editId}')">${existing ? t('saveChanges') : t('save')}</button>
       <div id="mv-done"></div>
     </div>`);
+  applyAreaBatteries();
   updateTotals();
 }
+// Show only the battery types the selected area deals in; hide + zero the
+// rest so a disallowed type can never be saved. Maintenance (no area) and
+// unrestricted areas (حلوان، الرحاب) show all types. Devices untouched.
+window.applyAreaBatteries = () => {
+  const area = $('#mv-area')?.value;
+  const allowed = area ? allowedBatteries(area) : BATT;
+  for (const k of BATT) {
+    const row = document.querySelector(`[data-stepper="mv-b-${k}"]`);
+    const input = document.getElementById(`mv-b-${k}`);
+    if (!row || !input) continue;
+    const ok = allowed.includes(k);
+    row.style.display = ok ? '' : 'none';
+    if (!ok) input.value = 0;
+  }
+  const hint = $('#mv-batt-hint');
+  if (hint) {
+    hint.textContent = area && AREA_BATTERIES[area]
+      ? `${t('areaBatteriesOnly')}: ${allowed.join(' + ')} ${t('onlyWord')}`
+      : '';
+  }
+  updateTotals();
+};
 window.editMovement = (id) => {
   const item = (window._logItems || []).find((i) => i.id === id);
   if (item) showMovement(item.kind, item);

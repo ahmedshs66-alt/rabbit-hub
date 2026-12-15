@@ -110,7 +110,7 @@ async function call(method, p, body, token) {
     r = await call('POST', '/api/movements', { type: 'receipt', area: 'وسط البلد', batteries: { N: 12 }, devices: { s: 4 } }, token);
     check('duplicate same day/shift warns', r.status === 409 && r.data.error === 'duplicate' && !!r.data.duplicateOf.by);
 
-    r = await call('POST', '/api/movements', { type: 'delivery', area: 'المعادي / زهراء', batteries: { N: 5, S: 2 }, devices: {} }, token);
+    r = await call('POST', '/api/movements', { type: 'delivery', area: 'المعادي / زهراء', batteries: { N: 5, C: 2 }, devices: {} }, token);
     check('create delivery movement', r.status === 201);
     const deliveryId = r.data.movement.id;
     const deliveryCreatedAt = r.data.movement.createdAt;
@@ -144,16 +144,16 @@ async function call(method, p, body, token) {
 
     // ----- edit movement -----
     r = await call('PUT', `/api/movements/${deliveryId}`,
-      { area: 'وسط البلد', batteries: { N: 3, S: 2 }, devices: { s: 1 }, notes: 'تصحيح' }, token);
+      { area: 'وسط البلد', batteries: { N: 5 }, devices: { s: 1 }, notes: 'تصحيح' }, token);
     check('edit delivery counts/area/notes', r.status === 200 &&
-      r.data.movement.batteries.N === 3 && r.data.movement.devices.s === 1 &&
+      r.data.movement.batteries.N === 5 && r.data.movement.devices.s === 1 &&
       r.data.movement.area === 'وسط البلد' && r.data.movement.notes === 'تصحيح' &&
       r.data.movement.createdAt === deliveryCreatedAt && !!r.data.movement.editedAt,
       JSON.stringify(r.data.movement));
     r = await call('GET', '/api/dashboard', null, token);
     check('dashboard reflects edit (deliveries 7->6)', r.data.deliveries === 6 && r.data.net === 10, JSON.stringify(r.data));
     r = await call('GET', `/api/report?from=${from}&to=${to}&type=both&movement=both`, null, token);
-    check('report reflects edit', r.data.summary.deliveryTotal === 6 && r.data.summary.deliveryBatteries.N === 3,
+    check('report reflects edit', r.data.summary.deliveryTotal === 6 && r.data.summary.deliveryBatteries.N === 5,
       JSON.stringify(r.data.summary));
     r = await call('PUT', `/api/movements/${deliveryId}`, { area: 'وسط البلد', batteries: {}, devices: {} }, token);
     check('edit to empty counts rejected', r.status === 400 && r.data.error === 'empty_counts');
@@ -179,7 +179,7 @@ async function call(method, p, body, token) {
     }
 
     // ----- idempotency: repeated save = one record -----
-    const idemBody = { type: 'delivery', area: 'المقطم', batteries: { Y: 2 }, devices: {}, idempotencyKey: 'test-idem-movement-1' };
+    const idemBody = { type: 'delivery', area: 'المقطم', batteries: { N: 2 }, devices: {}, idempotencyKey: 'test-idem-movement-1' };
     const opsBefore = (await call('GET', '/api/dashboard', null, token)).data.operations;
     const first = await call('POST', '/api/movements', idemBody, token);
     r = await call('POST', '/api/movements', idemBody, token);
@@ -198,7 +198,7 @@ async function call(method, p, body, token) {
     r = await call('GET', '/api/dashboard', null, token);
     check('dashboard operations grew by 2, not 4', r.data.operations === opsBefore + 2,
       `before=${opsBefore} after=${r.data.operations}`);
-    r = await call('POST', '/api/movements', { ...idemBody, batteries: { Y: 5 } }, token);
+    r = await call('POST', '/api/movements', { ...idemBody, batteries: { N: 5 } }, token);
     check('same key + different payload conflicts', r.status === 409 && r.data.error === 'idempotency_conflict');
 
     const invBody = { charged: { N: 0, S: 2, Y: 3, C: 12 }, uncharged: { N: 40, S: 45, Y: 11, C: 4 }, idempotencyKey: 'test-idem-inventory-1' };
@@ -316,6 +316,50 @@ async function call(method, p, body, token) {
     } else {
       console.log('SKIP  delete permission checks — no shift open at test time');
     }
+
+    // ----- battery types by area (Ahmed 2026-12-15) -----
+    // مصر الجديدة S,Y · المعادي/زهراء C,N · وسط البلد N · المقطم N · حلوان/الرحاب all
+    const areaCases = [
+      ['مصر الجديدة', { S: 1, Y: 1 }, { N: 1 }, ['S', 'Y']],
+      ['المعادي / زهراء', { C: 1, N: 1 }, { S: 1 }, ['C', 'N']],
+      ['وسط البلد', { N: 1 }, { C: 1 }, ['N']],
+      ['المقطم', { N: 1 }, { Y: 1 }, ['N']],
+    ];
+    for (const [area, okBatt, badBatt, allowed] of areaCases) {
+      r = await call('POST', '/api/movements', { type: 'receipt', area, batteries: badBatt, devices: {} }, token);
+      check(`area batteries: ${area} rejects ${Object.keys(badBatt)[0]}`,
+        r.status === 400 && r.data.error === 'battery_type_not_allowed' &&
+        JSON.stringify(r.data.allowed) === JSON.stringify(allowed) &&
+        r.data.disallowed.includes(Object.keys(badBatt)[0]) && !!r.data.message,
+        JSON.stringify(r.data));
+      r = await call('POST', '/api/movements', { type: 'delivery', area, batteries: badBatt, devices: {} }, token);
+      check(`area batteries: ${area} delivery rejects ${Object.keys(badBatt)[0]}`,
+        r.status === 400 && r.data.error === 'battery_type_not_allowed');
+      r = await call('POST', '/api/movements', { type: 'receipt', area, batteries: okBatt, devices: { n: 1, s: 1, y: 1, c: 1 }, force: true }, token);
+      check(`area batteries: ${area} accepts ${Object.keys(okBatt).join('+')} + all device types`,
+        r.status === 201, JSON.stringify(r.data));
+    }
+    for (const area of ['حلوان', 'الرحاب']) {
+      r = await call('POST', '/api/movements', { type: 'delivery', area, batteries: { N: 1, S: 1, Y: 1, C: 1 }, devices: {}, force: true }, token);
+      check(`area batteries: ${area} accepts all types`, r.status === 201, JSON.stringify(r.data));
+    }
+    // edit respects the rule too
+    r = await call('POST', '/api/movements', { type: 'delivery', area: 'مصر الجديدة', batteries: { S: 2 }, devices: {}, force: true }, token);
+    const areaEditId = r.data.movement.id;
+    r = await call('PUT', `/api/movements/${areaEditId}`, { area: 'مصر الجديدة', batteries: { N: 2 }, devices: {} }, token);
+    check('area batteries: edit to disallowed type rejected',
+      r.status === 400 && r.data.error === 'battery_type_not_allowed', JSON.stringify(r.data));
+    r = await call('PUT', `/api/movements/${areaEditId}`, { area: 'وسط البلد', batteries: { S: 2 }, devices: {} }, token);
+    check('area batteries: edit changing area re-validates',
+      r.status === 400 && r.data.error === 'battery_type_not_allowed' &&
+      JSON.stringify(r.data.allowed) === JSON.stringify(['N']));
+    r = await call('PUT', `/api/movements/${areaEditId}`, { area: 'مصر الجديدة', batteries: { Y: 3 }, devices: {} }, token);
+    check('area batteries: edit to allowed type ok', r.status === 200 && r.data.movement.batteries.Y === 3);
+    const appJsArea = await (await fetch(BASE + '/app.js')).text();
+    check('area batteries UI present (map + filter + hint + error text)',
+      appJsArea.includes('AREA_BATTERIES') && appJsArea.includes('applyAreaBatteries') &&
+      appJsArea.includes('mv-batt-hint') && appJsArea.includes('battery_type_not_allowed') &&
+      appJsArea.includes("'مصر الجديدة': ['S', 'Y']") && appJsArea.includes("'المقطم': ['N']"));
 
     // ----- maintenance report item filter: بطاريات / أجهزة only -----
     r = await call('POST', '/api/movements', { type: 'maintenance', batteries: { N: 2 }, devices: { n: 1 } }, token);
