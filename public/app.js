@@ -36,6 +36,7 @@ const I18N = {
     notifyWhatsapp: 'تبليغ واتساب', notifyGroup: 'تبليغ على جروب المخزن', copyMsg: 'نسخ الرسالة', copied: 'اتنسخت ✓',
     pasteInGroup: 'الرسالة اتنسخت، الزقها في الجروب وابعت',
     whatsappGroups: 'روابط جروبات الواتساب',
+    warehouseLocations: 'مواقع المخازن', openLocation: 'افتح اللوكيشن', directions: 'اتجاهات', shareLocation: 'مشاركة', locationCopied: 'اللوكيشن اتنسخ ✓',
     whatsappGroupsHint: 'حط لينك جروب كل منطقة، ولما حد يدوس تبليغ الرسالة هتتنسخ ويفتح جروب المخزن على طول عشان يلزقها ويبعت. لينك الجروب من واتساب: افتح الجروب، دوس على اسمه، دعوة عبر رابط، نسخ الرابط.',
     whatsappSelfTestHint: 'للتجربة على نفسك الأول: حط wa.me/رقمك (بكود الدولة من غير +) بدل لينك الجروب، والرسالة هتوصلك انت.',
     groupLinkPlaceholder: 'https://chat.whatsapp.com/… أو wa.me/2010…',
@@ -138,7 +139,7 @@ const I18N = {
     save: 'Save', saved: 'Saved ✓', total: 'Total', newMovement: 'Record a new movement', newHandover: 'New handover',
     notifyWhatsapp: 'Notify on WhatsApp', notifyGroup: 'Notify warehouse group', copyMsg: 'Copy message', copied: 'Copied ✓',
     pasteInGroup: 'Message copied — paste it in the group and send',
-    whatsappGroups: 'WhatsApp group links',
+    whatsappGroups: 'WhatsApp group links', warehouseLocations: 'Warehouse locations', openLocation: 'Open location', directions: 'Directions', shareLocation: 'Share', locationCopied: 'Location copied ✓',
     whatsappGroupsHint: 'Paste each area group link. On Notify, the message is copied and that warehouse group opens so it can be pasted and sent. Get the link in WhatsApp: open the group, tap its name, Invite via link, Copy link.',
     whatsappSelfTestHint: 'To test on yourself first: put wa.me/your-number (country code, no +) instead of a group link and the message comes to you.',
     groupLinkPlaceholder: 'https://chat.whatsapp.com/… or wa.me/2010…',
@@ -510,6 +511,7 @@ function shell(content, { greet = false } = {}) {
           <button class="item" onclick="go('users')"><span class="dot" style="background:#455a64"></span>${t('users')}</button>
           <button class="item" onclick="go('whatsapp-groups')"><span class="dot" style="background:#25d366"></span>${t('whatsappGroups')}</button>
           <button class="item" onclick="go('location')"><span class="dot" style="background:#c62828"></span>${t('location')}</button>` : ''}
+        <button class="item" onclick="go('warehouse-locations')"><span class="dot" style="background:#e53935"></span>${t('warehouseLocations')}</button>
         <button class="item" onclick="go('change-password')"><span class="dot" style="background:#00897b"></span>${t('changePassword')}</button>
         <button class="item" onclick="toggleLang()"><span class="dot" style="background:#f5b800"></span>${state.lang === 'ar' ? 'English' : 'العربية'}</button>
         <button class="item" onclick="confirmLogout()"><span class="dot" style="background:#d64545"></span>${t('logout')}</button>
@@ -1635,6 +1637,42 @@ window.doChangePassword = async () => {
 };
 
 // ---------------- router / boot ----------------
+
+// Warehouse locations (Ahmed, 2026-12-15/16): main + four area warehouses.
+const WAREHOUSE_LOCATIONS = [
+  { name: 'المخزن الرئيسي', en: 'Main Warehouse', url: 'https://maps.google.com/?q=30.037441,31.354441', dest: '30.037441,31.354441' },
+  { name: 'مخزن وسط البلد', en: 'Downtown Warehouse', url: 'https://maps.google.com/?q=30.054332,31.212895', dest: '30.054332,31.212895' },
+  { name: 'مخزن المعادي / زهراء', en: 'Maadi / Zahraa Warehouse', url: 'https://maps.app.goo.gl/kvKejCZ4QyKB1SHp6?g_st=aw', dest: 'https://maps.app.goo.gl/kvKejCZ4QyKB1SHp6' },
+  { name: 'مخزن مصر الجديدة', en: 'Masr El Gedida Warehouse', url: 'https://maps.google.com/?q=30.093859,31.310318', dest: '30.093859,31.310318' },
+  { name: 'مخزن المقطم', en: 'Mokattam Warehouse', url: 'https://maps.google.com/?q=30.003353,31.287485', dest: '30.003353,31.287485' },
+];
+function showWarehouseLocations() {
+  state.screen = 'warehouse-locations';
+  shell(`
+    ${backRow(t('warehouseLocations'))}
+    ${WAREHOUSE_LOCATIONS.map((w, i) => `
+    <div class="card">
+      <b>📍 ${state.lang === 'en' ? w.en : w.name}</b>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+        <a class="small-btn" style="text-decoration:none" href="${w.url}" target="_blank" rel="noopener">${t('openLocation')}</a>
+        <a class="small-btn" style="text-decoration:none" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(w.dest)}" target="_blank" rel="noopener">${t('directions')}</a>
+        <button class="small-btn" onclick="copyWarehouseLocation(${i})">${t('copy')}</button>
+        <button class="small-btn" onclick="shareWarehouseLocation(${i})">${t('shareLocation')}</button>
+      </div>
+    </div>`).join('')}`);
+}
+window.copyWarehouseLocation = async (i) => {
+  const w = WAREHOUSE_LOCATIONS[i];
+  try { await navigator.clipboard.writeText(`${w.name}\n${w.url}`); toast(t('locationCopied')); }
+  catch { prompt(t('copy'), w.url); }
+};
+window.shareWarehouseLocation = async (i) => {
+  const w = WAREHOUSE_LOCATIONS[i];
+  const text = `${w.name}\n${w.url}`;
+  if (navigator.share) { try { await navigator.share({ title: w.name, text, url: w.url }); return; } catch {} }
+  window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
+};
+
 function render(screen = state.screen) {
   if (!state.user) {
     if (screen === 'setup') return showSetup();
@@ -1653,6 +1691,7 @@ function render(screen = state.screen) {
     case 'change-password': return showChangePassword();
     case 'location': return showLocation();
     case 'whatsapp-groups': return showWhatsappGroups();
+    case 'warehouse-locations': return showWarehouseLocations();
     default: return showHome();
   }
 }
