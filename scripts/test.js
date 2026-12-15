@@ -128,6 +128,7 @@ async function call(method, p, body, token) {
 
     r = await call('GET', '/api/dashboard', null, token);
     check('dashboard totals', r.data.receipts === 16 && r.data.deliveries === 7 && r.data.maintenance === 3 && r.data.operations === 3 && r.data.net === 9, JSON.stringify(r.data));
+    check('dashboard battery/device breakdown', r.data.receiptsBatteries === 12 && r.data.receiptsDevices === 4 && r.data.deliveriesBatteries === 7 && r.data.deliveriesDevices === 0 && r.data.maintenanceDevices === 3, JSON.stringify(r.data));
 
     const from = new Date(Date.now() - 3600e3).toISOString();
     const to = new Date(Date.now() + 3600e3).toISOString();
@@ -593,8 +594,8 @@ async function call(method, p, body, token) {
       appJsSave.includes('if (savingHandover || handoverSaved) return'));
     const swJs = await (await fetch(BASE + '/sw.js')).text();
     const indexHtml = await (await fetch(BASE + '/')).text();
-    check('cache-busted shell (SW v7 + versioned app.js)',
-      swJs.includes('rabbit-hub-v7-') && /app\.js\?v=/.test(indexHtml) && /app\.js\?v=/.test(swJs));
+    check('cache-busted shell (SW v8 + versioned app.js)',
+      swJs.includes('rabbit-hub-v8-') && /app\.js\?v=/.test(indexHtml) && /app\.js\?v=/.test(swJs));
 
     // ----- shift filter: الكل / صباحي / مسائي / ليلي (Ahmed, 2026-12-15) -----
     // Manager token is a morning-shift session; add an evening movement via

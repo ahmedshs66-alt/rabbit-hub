@@ -29,7 +29,7 @@ const I18N = {
     wrongCurrentPassword: 'كلمة المرور الحالية غلط',
     passwordMismatch: 'كلمة المرور الجديدة وتأكيدها مش زي بعض',
     samePassword: 'كلمة المرور الجديدة هي نفس الحالية، اختار واحدة مختلفة',
-    shiftFilter: 'الشفت', allShifts: 'الكل', shiftReceipt: 'استلام الشفت', shiftDelivery: 'تسليم الشفت', shiftMaint: 'صيانة الشفت', shiftOps: 'عمليات الشفت', todayReceipt: 'استلام اليوم', todayDelivery: 'تسليم اليوم', todayMaint: 'صيانة اليوم', todayOps: 'عمليات اليوم',
+    shiftFilter: 'الشفت', allShifts: 'الكل', shiftReceipt: 'استلامات الشفت', shiftDelivery: 'تسليمات الشفت', shiftMaint: 'صيانة الشفت', shiftOps: 'عدد العمليات', todayReceipt: 'استلامات اليوم', todayDelivery: 'تسليمات اليوم', todayMaint: 'صيانة اليوم', todayOps: 'عدد العمليات', battUnit: 'بطارية', devUnit: 'جهاز',
     area: 'المنطقة', batteries: 'البطاريات', devices: 'الأجهزة', notes: 'ملاحظات (اختياري)',
     areaBatteriesOnly: 'بطاريات المنطقة دي', onlyWord: 'بس', removeWord: 'شيل',
     save: 'حفظ', saved: 'اتحفظت ✓', total: 'الإجمالي', newMovement: 'تسجيل حركة جديدة', newHandover: 'تسليم شفت جديد',
@@ -125,7 +125,7 @@ const I18N = {
     wrongCurrentPassword: 'Current password is wrong',
     passwordMismatch: 'New password and confirmation do not match',
     samePassword: 'New password is the same as the current one; choose a different one',
-    shiftFilter: 'Shift', allShifts: 'All', shiftReceipt: 'Shift receipts', shiftDelivery: 'Shift deliveries', shiftMaint: 'Shift maintenance', shiftOps: 'Shift operations', todayReceipt: 'Received today', todayDelivery: 'Delivered today', todayMaint: 'Maintenance today', todayOps: 'Operations today',
+    shiftFilter: 'Shift', allShifts: 'All', shiftReceipt: 'Shift receipts', shiftDelivery: 'Shift deliveries', shiftMaint: 'Shift maintenance', shiftOps: 'Operations count', todayReceipt: 'Receipts today', todayDelivery: 'Deliveries today', todayMaint: 'Maintenance today', todayOps: 'Operations count', battUnit: 'batteries', devUnit: 'devices',
     area: 'Area', batteries: 'Batteries', devices: 'Devices', notes: 'Notes (optional)',
     areaBatteriesOnly: 'Battery types for this area', onlyWord: 'only', removeWord: 'remove',
     save: 'Save', saved: 'Saved ✓', total: 'Total', newMovement: 'Record a new movement', newHandover: 'New handover',
@@ -568,10 +568,9 @@ async function showHome() {
     </div>
     ${shiftFilterRow('home')}
     <div class="card mini-stats">
-      <div><b>${fmtNum(d.receipts)}</b><span>${statLabel('receipt')}</span></div>
-      <div><b>${fmtNum(d.deliveries)}</b><span>${statLabel('delivery')}</span></div>
-      <div><b>${fmtNum(d.maintenance)}</b><span>${statLabel('maint')}</span></div>
-      <div><b>${fmtNum(d.operations)}</b><span>${statLabel('ops')}</span></div>
+      <div><b>${fmtNum(d.receipts)}</b><span>${statLabel('receipt')}</span><small>${fmtNum(d.receiptsBatteries || 0)} ${t('battUnit')} + ${fmtNum(d.receiptsDevices || 0)} ${t('devUnit')}</small></div>
+      <div><b>${fmtNum(d.deliveries)}</b><span>${statLabel('delivery')}</span><small>${fmtNum(d.deliveriesBatteries || 0)} ${t('battUnit')} + ${fmtNum(d.deliveriesDevices || 0)} ${t('devUnit')}</small></div>
+      <div><b>${fmtNum(d.operations)}</b><span>${statLabel('ops')}</span><small>${statLabel('maint')}: ${fmtNum(d.maintenance)}</small></div>
     </div>
     <div class="grid">
       ${SECTIONS.map((s) => `
@@ -1147,8 +1146,8 @@ async function showDashboard() {
     ${backRow(t('dashboard'))}
     ${shiftFilterRow('dashboard')}
     <div class="dash-grid">
-      ${card(d.receipts, statLabel('receipt'), '#009650')}
-      ${card(d.deliveries, statLabel('delivery'), '#7c4dff')}
+      ${card(d.receipts, statLabel('receipt'), '#009650', `${fmtNum(d.receiptsBatteries || 0)} ${t('battUnit')} + ${fmtNum(d.receiptsDevices || 0)} ${t('devUnit')}`)}
+      ${card(d.deliveries, statLabel('delivery'), '#7c4dff', `${fmtNum(d.deliveriesBatteries || 0)} ${t('battUnit')} + ${fmtNum(d.deliveriesDevices || 0)} ${t('devUnit')}`)}
       ${card(d.maintenance, statLabel('maint'), '#c62828')}
       ${card(d.operations, statLabel('ops'), '#1e88e5')}
       ${card(d.latestInventory?.total ?? 0, t('inventory'), '#f28c00',
