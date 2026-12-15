@@ -201,6 +201,19 @@ async function call(method, p, body, token) {
     r = await call('POST', '/api/movements', { ...idemBody, batteries: { N: 5 } }, token);
     check('same key + different payload conflicts', r.status === 409 && r.data.error === 'idempotency_conflict');
 
+    // Simulate Ahmed pressing save repeatedly on the SAME form (double-tap
+    // landing after the response, ghost taps): same key, incl. force=true
+    // from the duplicate-warning confirm path. Still exactly one movement.
+    const formBody = { type: 'delivery', area: 'المقطم', batteries: { N: 7 }, devices: {}, idempotencyKey: 'test-one-shot-form-1' };
+    const tap1 = await call('POST', '/api/movements', formBody, token);
+    const taps = [];
+    for (let i = 0; i < 4; i++) taps.push(await call('POST', '/api/movements', formBody, token));
+    taps.push(await call('POST', '/api/movements', { ...formBody, force: true }, token));
+    r = await call('GET', '/api/movements', null, token);
+    check('one form, save pressed 6x (incl. force) = one movement',
+      tap1.status === 201 && taps.every((x) => x.status === 201 && x.data.movement.id === tap1.data.movement.id) &&
+      r.data.movements.filter((m) => m.idempotencyKey === 'test-one-shot-form-1').length === 1);
+
     const invBody = { charged: { N: 0, S: 2, Y: 3, C: 12 }, uncharged: { N: 40, S: 45, Y: 11, C: 4 }, idempotencyKey: 'test-idem-inventory-1' };
     const inv1 = await call('POST', '/api/inventory', invBody, token);
     r = await call('POST', '/api/inventory', invBody, token);
@@ -417,6 +430,22 @@ async function call(method, p, body, token) {
       r.data.active.every((u) => typeof u.movementsCount === 'number' && Array.isArray(u.movementsToday)) &&
       r.data.active.some((u) => u.movementsCount > 0 &&
         u.movementsToday.every((m) => m.type && m.createdAt && m.batteries && m.devices)));
+
+    // One-shot save forms in the frontend: after success the button stays
+    // disabled and the idempotency key is NOT rotated on the filled form
+    // (rotating it made any extra tap create a second identical movement).
+    const appJsSave = await (await fetch(BASE + '/app.js')).text();
+    check('movement form is one-shot after save (guard + no key rotation)',
+      appJsSave.includes('movementSaved') &&
+      appJsSave.includes('if (savingMovement || movementSaved) return') &&
+      !appJsSave.includes('movementIdemKey = newIdemKey(); // next deliberate') &&
+      appJsSave.includes('newMovement') && appJsSave.includes('تسجيل حركة جديدة'));
+    check('handover form is one-shot after save',
+      appJsSave.includes('if (savingHandover || handoverSaved) return'));
+    const swJs = await (await fetch(BASE + '/sw.js')).text();
+    const indexHtml = await (await fetch(BASE + '/')).text();
+    check('cache-busted shell (SW v4 + versioned app.js)',
+      swJs.includes('rabbit-hub-v4-') && /app\.js\?v=/.test(indexHtml) && /app\.js\?v=/.test(swJs));
 
     r = await call('GET', '/api/me', null, 'bad-token');
     check('bad token rejected', r.status === 401);

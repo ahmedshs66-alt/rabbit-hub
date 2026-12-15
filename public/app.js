@@ -32,7 +32,7 @@ const I18N = {
     todayReceipt: 'استلام اليوم', todayDelivery: 'تسليم اليوم', todayMaint: 'صيانة اليوم', todayOps: 'عمليات اليوم',
     area: 'المنطقة', batteries: 'البطاريات', devices: 'الأجهزة', notes: 'ملاحظات (اختياري)',
     areaBatteriesOnly: 'بطاريات المنطقة دي', onlyWord: 'بس', removeWord: 'شيل',
-    save: 'حفظ', saved: 'اتحفظت ✓', total: 'الإجمالي',
+    save: 'حفظ', saved: 'اتحفظت ✓', total: 'الإجمالي', newMovement: 'تسجيل حركة جديدة', newHandover: 'تسليم شفت جديد',
     notifyWhatsapp: 'تبليغ واتساب', copyMsg: 'نسخ الرسالة', copied: 'اتنسخت ✓',
     duplicateWarn: 'الحركة دي اتسجلت قبل كده النهاردة في نفس الشفت بواسطة',
     duplicateQ: 'تسجلها تاني؟', yesSave: 'أيوه سجل', cancel: 'إلغاء',
@@ -121,7 +121,7 @@ const I18N = {
     todayReceipt: 'Received today', todayDelivery: 'Delivered today', todayMaint: 'Maintenance today', todayOps: 'Operations today',
     area: 'Area', batteries: 'Batteries', devices: 'Devices', notes: 'Notes (optional)',
     areaBatteriesOnly: 'Battery types for this area', onlyWord: 'only', removeWord: 'remove',
-    save: 'Save', saved: 'Saved ✓', total: 'Total',
+    save: 'Save', saved: 'Saved ✓', total: 'Total', newMovement: 'Record a new movement', newHandover: 'New handover',
     notifyWhatsapp: 'Notify on WhatsApp', copyMsg: 'Copy message', copied: 'Copied ✓',
     duplicateWarn: 'This movement was already recorded today in this shift by',
     duplicateQ: 'Record it again?', yesSave: 'Yes, record', cancel: 'Cancel',
@@ -223,8 +223,11 @@ function toast(msg) {
   el._h = setTimeout(() => el.classList.remove('show'), 2600);
 }
 
-// One idempotency key per form render; rotated after a successful save so a
-// deliberate next entry is new, while repeated taps/replays dedupe server-side.
+// One idempotency key per form render. After a successful save the form is
+// one-shot: the key is KEPT (replays dedupe server-side) and the save button
+// stays disabled. A deliberate next entry starts from a fresh form render
+// (تسجيل حركة جديدة), which mints a new key. Rotating the key on the same
+// filled form made any extra tap create a second, identical movement.
 const newIdemKey = () => (crypto.randomUUID ? crypto.randomUUID()
   : `k${Date.now()}-${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`);
 // Disable a save button while its request is in flight; returns a restore fn.
@@ -605,10 +608,12 @@ window.copyText = copyText;
 
 let movementIdemKey = newIdemKey();
 let savingMovement = false;
+let movementSaved = false; // one-shot: true once this form saved successfully
 function showMovement(type, existing = null) {
   state.screen = type;
   movementIdemKey = newIdemKey();
   savingMovement = false;
+  movementSaved = false;
   const sec = SECTIONS.find((s) => s.key === type);
   const editId = existing?.id || '';
   shell(`
@@ -652,12 +657,16 @@ window.applyAreaBatteries = () => {
   }
   updateTotals();
 };
+window.showMovement = showMovement;
 window.editMovement = (id) => {
   const item = (window._logItems || []).find((i) => i.id === id);
   if (item) showMovement(item.kind, item);
 };
 window.saveMovement = async (type, force, editId = '') => {
-  if (savingMovement) return; // repeated taps while saving do nothing
+  // One tap = one movement: ignore taps while saving AND after this form
+  // already saved (double-tap landing after the response, ghost taps, or
+  // pressing save again because the success note was below the fold).
+  if (savingMovement || movementSaved) return;
   savingMovement = true;
   const unlock = lockSaveBtn($('#mv-save'));
   const unlockForce = lockSaveBtn($('#mv-force-save'));
@@ -676,6 +685,7 @@ window.saveMovement = async (type, force, editId = '') => {
       $('#form-err').innerHTML = `<div class="err">${t('duplicateWarn')} ${esc(data.duplicateOf.by)} (${fmtDateTime(data.duplicateOf.at).time}). ${t('duplicateQ')}
         <div class="btn-row"><button class="btn" id="mv-force-save" onclick="saveMovement('${type}',true,'${editId}')">${t('yesSave')}</button>
         <button class="btn secondary" onclick="document.getElementById('form-err').innerHTML=''">${t('cancel')}</button></div></div>`;
+      $('#form-err').scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
     if (status !== (editId ? 200 : 201)) {
@@ -683,21 +693,23 @@ window.saveMovement = async (type, force, editId = '') => {
       $('#form-err').innerHTML = `<div class="err">${errText(data)}</div>`;
       return;
     }
-    movementIdemKey = newIdemKey(); // next deliberate entry is a new movement
+    movementSaved = true; // one-shot form; key kept so any replay dedupes
     $('#form-err').innerHTML = '';
+    const saveBtn = $('#mv-save');
+    if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = '✓ ' + t('saved'); saveBtn.style.background = '#1b8a3c'; }
     const msg = movementMessage(type, body.batteries, body.devices);
     const mvId = data.movement.id;
     $('#mv-done').innerHTML = `
       <div class="ok">${editId ? t('movementUpdated') : t('saved')}</div>
       <button class="btn whatsapp" onclick="notifyWhatsapp('${mvId}', this)">✓ ${t('notifyWhatsapp')}</button>
       <button class="btn secondary" onclick="copyText(window._lastMsg)">${t('copyMsg')}</button>
-      ${editId ? `<button class="btn secondary" onclick="go('log')">${t('log')}</button>` : ''}`;
+      ${editId ? `<button class="btn secondary" onclick="go('log')">${t('log')}</button>`
+        : `<button class="btn secondary" onclick="showMovement('${type}')">${t('newMovement')}</button>`}`;
     window._lastMsg = msg;
     $('#mv-done').scrollIntoView({ behavior: 'smooth' });
   } finally {
     savingMovement = false;
-    unlock();
-    unlockForce();
+    if (!movementSaved) { unlock(); unlockForce(); }
   }
 };
 window.notifyWhatsapp = (id, btn) => {
@@ -752,8 +764,7 @@ window.saveInventory = async () => {
       $('#form-err').innerHTML = `<div class="err">${errText(data)}</div>`;
       return;
     }
-    inventoryIdemKey = newIdemKey();
-    savedOk = true;
+    savedOk = true; // key kept; screen reloads with a fresh form/key
     const btn = $('#inv-save');
     btn.style.background = '#1b8a3c';
     btn.textContent = '✓ ' + t('saved');
@@ -788,11 +799,13 @@ const handoverCountsLine = (h) =>
 let handoverSource = 'manual';
 let handoverIdemKey = newIdemKey();
 let savingHandover = false;
+let handoverSaved = false; // one-shot, same as movements
 async function showHandover() {
   state.screen = 'handover';
   handoverSource = 'manual';
   handoverIdemKey = newIdemKey();
   savingHandover = false;
+  handoverSaved = false;
   shell(`${backRow(t('handover'))}<div class="card muted">…</div>`);
   const [usersRes, invRes, hoRes] = await Promise.all([api('/users'), api('/inventory'), api('/handovers')]);
   const users = usersRes.data.users || [];
@@ -881,7 +894,7 @@ window.setHandoverSource = (src) => {
   }
 };
 window.saveHandover = async () => {
-  if (savingHandover) return;
+  if (savingHandover || handoverSaved) return;
   savingHandover = true;
   const unlock = lockSaveBtn($('#ho-save'));
   try {
@@ -904,16 +917,18 @@ window.saveHandover = async () => {
       $('#form-err').innerHTML = `<div class="err">${errText(data)}</div>`;
       return;
     }
-    handoverIdemKey = newIdemKey();
+    handoverSaved = true; // one-shot form; key kept so any replay dedupes
+    const hoBtn = $('#ho-save');
+    if (hoBtn) { hoBtn.disabled = true; hoBtn.textContent = '✓ ' + t('saved'); hoBtn.style.background = '#1b8a3c'; }
     const h = data.handover;
     // Not complete yet: WhatsApp announce happens after the receiver accepts.
     $('#ho-done').innerHTML = `
       <div class="ok">⏳ ${t('handoverPendingMsg')} (${esc(h.receiverName || '')})</div>
-      <button class="btn secondary" onclick="showHandover()">${t('handoverLog')}</button>`;
+      <button class="btn secondary" onclick="showHandover()">${t('newHandover')}</button>`;
     $('#ho-done').scrollIntoView({ behavior: 'smooth' });
   } finally {
     savingHandover = false;
-    unlock();
+    if (!handoverSaved) unlock();
   }
 };
 window.showHandover = showHandover;
@@ -1455,5 +1470,6 @@ function render(screen = state.screen) {
 setLang(state.lang);
 showSplash();
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('/sw.js').catch(() => {});
+  navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' })
+    .then((reg) => reg.update()).catch(() => {});
 }
