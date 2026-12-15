@@ -400,6 +400,35 @@ async function call(method, p, body, token) {
       appJs.includes('applyReportType') && appJs.includes("value=\"batteries\"") &&
       appJs.includes("value=\"devices\"") && appJs.includes('itemBatteries'));
 
+    // ----- report area filter: منطقة الحركة (four warehouses) -----
+    const areaQ = (a) => `/api/report?from=${from}&to=${to}&type=both&movement=both&area=${encodeURIComponent(a)}`;
+    const beforeMG = (await call('GET', areaQ('مصر الجديدة'), null, token)).data;
+    const beforeMok = (await call('GET', areaQ('المقطم'), null, token)).data;
+    r = await call('POST', '/api/movements', { type: 'receipt', area: 'مصر الجديدة', batteries: { S: 7 }, devices: {}, force: true }, token);
+    check('report area: create Masr El Gedida receipt', r.status === 201);
+    r = await call('POST', '/api/movements', { type: 'delivery', area: 'مصر الجديدة', batteries: { Y: 3 }, devices: { y: 2 }, force: true }, token);
+    check('report area: create Masr El Gedida delivery', r.status === 201);
+    r = await call('GET', areaQ('مصر الجديدة'), null, token);
+    check('report area filter: totals only that warehouse',
+      r.data.area === 'مصر الجديدة' &&
+      r.data.summary.receiptTotal === beforeMG.summary.receiptTotal + 7 &&
+      r.data.summary.deliveryTotal === beforeMG.summary.deliveryTotal + 5 &&
+      r.data.summary.operations === beforeMG.summary.operations + 2 &&
+      r.data.rows.every((m) => m.area === 'مصر الجديدة') &&
+      r.data.analytics.byArea.length === 1 && r.data.analytics.byArea[0].area === 'مصر الجديدة',
+      JSON.stringify(r.data.summary));
+    r = await call('GET', areaQ('المقطم'), null, token);
+    check('report area filter: other warehouse unchanged',
+      r.data.area === 'المقطم' && r.data.summary.operations === beforeMok.summary.operations &&
+      r.data.rows.every((m) => m.area === 'المقطم'));
+    r = await call('GET', `/api/report?from=${from}&to=${to}&type=both&movement=both&area=${encodeURIComponent('حلوان')}`, null, token);
+    check('report area filter: non-listed area ignored (all)', r.data.area === null && r.data.analytics.byArea.length > 1);
+    check('reports UI: movement area dropdown with four warehouses',
+      appJs.includes('rp-area') && appJs.includes('movementArea') &&
+      appJs.includes('منطقة الحركة') && appJs.includes('warehouseLabel') &&
+      appJs.includes("REPORT_AREAS = ['وسط البلد', 'المعادي / زهراء', 'مصر الجديدة', 'المقطم']") &&
+      appJs.includes('allAreas'));
+
     r = await call('POST', '/api/settings/location', { lat: 30.050000, lng: 31.240000, radius: 200 }, token);
     check('manager sets warehouse location', r.status === 200 && r.data.radius === 200);
 
@@ -564,8 +593,8 @@ async function call(method, p, body, token) {
       appJsSave.includes('if (savingHandover || handoverSaved) return'));
     const swJs = await (await fetch(BASE + '/sw.js')).text();
     const indexHtml = await (await fetch(BASE + '/')).text();
-    check('cache-busted shell (SW v5 + versioned app.js)',
-      swJs.includes('rabbit-hub-v5-') && /app\.js\?v=/.test(indexHtml) && /app\.js\?v=/.test(swJs));
+    check('cache-busted shell (SW v6 + versioned app.js)',
+      swJs.includes('rabbit-hub-v6-') && /app\.js\?v=/.test(indexHtml) && /app\.js\?v=/.test(swJs));
 
     r = await call('GET', '/api/me', null, 'bad-token');
     check('bad token rejected', r.status === 401);

@@ -53,6 +53,7 @@ const I18N = {
     notReceiver: 'المستلم بس هو اللي يقدر يقبل أو يرفض',
     handoverNotPending: 'التسليم ده اتحسم خلاص',
     reportType: 'نوع التقرير', movement: 'الحركة', period: 'الفترة', item: 'الصنف',
+    movementArea: 'منطقة الحركة', allAreas: 'الكل', warehouseWord: 'مخزن',
     itemBatteries: 'بطاريات', itemDevices: 'أجهزة',
     typeBoth: 'أجهزة + بطاريات', typeBatteries: 'بطاريات فقط', typeDevices: 'أجهزة فقط',
     typeMaintenance: 'المستلم من فريق الصيانة', typeInventory: 'جرد البطاريات',
@@ -148,6 +149,7 @@ const I18N = {
     notReceiver: 'Only the receiver can accept or reject',
     handoverNotPending: 'This handover was already decided',
     reportType: 'Report type', movement: 'Movement', period: 'Period', item: 'Item',
+    movementArea: 'Movement area', allAreas: 'All', warehouseWord: 'Warehouse',
     itemBatteries: 'Batteries', itemDevices: 'Devices',
     typeBoth: 'Devices + batteries', typeBatteries: 'Batteries only', typeDevices: 'Devices only',
     typeMaintenance: 'From maintenance team', typeInventory: 'Battery inventory',
@@ -197,6 +199,10 @@ const I18N = {
 };
 
 const AREAS = ['وسط البلد', 'المعادي / زهراء', 'مصر الجديدة', 'المقطم', 'حلوان', 'الرحاب'];
+// Report «منطقة الحركة» filter: the four warehouses, named «مخزن كذا» (Ahmed, 2026-12-15).
+const REPORT_AREAS = ['وسط البلد', 'المعادي / زهراء', 'مصر الجديدة', 'المقطم'];
+const AREA_EN = { 'وسط البلد': 'Downtown', 'المعادي / زهراء': 'Maadi / Zahraa', 'مصر الجديدة': 'Masr El Gedida', 'المقطم': 'Mokattam', 'حلوان': 'Helwan', 'الرحاب': 'Al Rehab' };
+const warehouseLabel = (a) => state.lang === 'en' ? `${AREA_EN[a] || a} ${t('warehouseWord')}` : `${t('warehouseWord')} ${a}`;
 const BATT = ['N', 'S', 'Y', 'C'];
 const DEV = ['n', 's', 'y', 'c'];
 // Battery types each area deals in (Ahmed, 2026-12-15) — استلام وتسليم.
@@ -1129,7 +1135,7 @@ async function showDashboard() {
     </div>
     <div class="card"><h3>${t('busiestArea')}</h3>
       ${d.byArea?.length ? d.byArea.map((a) => `
-        <div class="bar-row"><span class="lbl">${esc(a.area)}</span>
+        <div class="bar-row"><span class="lbl">${esc(REPORT_AREAS.includes(a.area) ? warehouseLabel(a.area) : a.area)}</span>
         <span class="bar-track"><span class="bar-fill" style="display:block;width:${Math.round((a.total / maxArea) * 100)}%"></span></span>
         <span class="val">${fmtNum(a.total)}</span></div>`).join('') : `<div class="muted">${t('noData')}</div>`}
     </div>`);
@@ -1162,6 +1168,11 @@ function showReports() {
           <option value="receipt">${t('moveReceipt')}</option>
           <option value="delivery">${t('moveDelivery')}</option>
         </select></div></div>
+      <div class="field" id="rp-area-field"><label>${t('movementArea')}</label>
+        <div class="select-box"><select id="rp-area">
+          <option value="">${t('allAreas')}</option>
+          ${REPORT_AREAS.map((a) => `<option value="${a}">${warehouseLabel(a)}</option>`).join('')}
+        </select></div></div>
       <div class="field"><label>${t('period')}</label>
         <div class="select-box"><select id="rp-preset" onchange="applyPreset()">
           <option value="shift">${t('presetShift')}</option>
@@ -1184,6 +1195,10 @@ function showReports() {
 window.applyReportType = () => {
   const type = $('#rp-type').value;
   const sel = $('#rp-movement');
+  // منطقة الحركة applies to receipt/delivery movements; maintenance and
+  // inventory have no warehouse area, so hide the filter for them.
+  const areaField = $('#rp-area-field');
+  if (areaField) areaField.style.display = (type === 'maintenance' || type === 'inventory') ? 'none' : '';
   if (type === 'maintenance') {
     $('#rp-movement-label').textContent = t('item');
     sel.innerHTML = `
@@ -1217,7 +1232,9 @@ window.runReport = async () => {
   const from = new Date(`${$('#rp-from-date').value}T${$('#rp-from-time').value || '00:00'}`);
   const to = new Date(`${$('#rp-to-date').value}T${$('#rp-to-time').value || '23:59'}`);
   const type = $('#rp-type').value, movement = $('#rp-movement').value;
+  const area = (type === 'maintenance' || type === 'inventory') ? '' : ($('#rp-area')?.value || '');
   const qs = new URLSearchParams({ from: from.toISOString(), to: to.toISOString(), type, movement });
+  if (area) qs.set('area', area);
   $('#rp-out').innerHTML = '<div class="card muted">…</div>';
   const { data } = await api('/report?' + qs);
   if (!data.ok) { $('#rp-out').innerHTML = `<div class="card err">${t('serverError')}</div>`; return; }
@@ -1265,13 +1282,14 @@ window.runReport = async () => {
   }).join('');
   const areaTotal = (a) => a.receipt + a.delivery + (a.maintenance || 0);
   const maxArea = Math.max(1, ...data.analytics.byArea.map(areaTotal));
-  const reportHeading = isMaint ? t('typeMaintenance') : t('reportTitle');
+  const areaLabel = area ? warehouseLabel(area) : '';
+  const reportHeading = isMaint ? t('typeMaintenance') : (areaLabel ? `${t('reportTitle')} — ${areaLabel}` : t('reportTitle'));
   lastReportText = isMaint ? [
     `${reportHeading} — ${movement === 'devices' ? t('itemDevices') : t('itemBatteries')} — ${period}`,
     `${t('total')}: ${s.maintenanceTotal} (${showB ? countsText(s.maintenanceBatteries, BATT) : ''} ${showD ? countsText(s.maintenanceDevices, DEV) : ''})`.trim(),
     `${t('operations')}: ${s.operations}`,
   ].join('\n') : [
-    `${t('reportTitle')} — ${period}`,
+    `${reportHeading} — ${period}`,
     `${t('todayReceipt')}: ${s.receiptTotal} (${countsText(s.receiptBatteries, BATT)} ${countsText(s.receiptDevices, DEV)})`.trim(),
     `${t('todayDelivery')}: ${s.deliveryTotal} (${countsText(s.deliveryBatteries, BATT)} ${countsText(s.deliveryDevices, DEV)})`.trim(),
     `${t('operations')}: ${s.operations} · ${t('netMovement')}: ${s.net}`,
@@ -1299,7 +1317,7 @@ window.runReport = async () => {
         <h3>${t('analytics')}</h3>
         ${isMaint ? '' : `<div class="muted">${t('netMovement')}: <b dir="ltr">${fmtNum(s.net)}</b></div>`}
         ${data.analytics.byArea.map((a) => `
-          <div class="bar-row"><span class="lbl">${esc(a.area)}</span>
+          <div class="bar-row"><span class="lbl">${esc(REPORT_AREAS.includes(a.area) ? warehouseLabel(a.area) : a.area)}</span>
           <span class="bar-track"><span class="bar-fill" style="display:block;width:${Math.round((areaTotal(a) / maxArea) * 100)}%"></span></span>
           <span class="val">${fmtNum(areaTotal(a))}</span></div>`).join('')}
         <table><tr><th>${t('movement')}</th><th>${t('area')}</th><th class="num">${t('count')}</th><th class="num">${t('period')}</th><th>${t('responsible')}</th></tr>
