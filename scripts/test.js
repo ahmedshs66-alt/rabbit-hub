@@ -248,6 +248,32 @@ async function call(method, p, body, token) {
       console.log('SKIP  delete permission checks — no shift open at test time');
     }
 
+    // ----- maintenance report item filter: بطاريات / أجهزة only -----
+    r = await call('POST', '/api/movements', { type: 'maintenance', batteries: { N: 2 }, devices: { n: 1 } }, token);
+    check('create maintenance batteries+devices', r.status === 201);
+    r = await call('POST', '/api/movements', { type: 'maintenance', batteries: { S: 1 }, devices: {} }, token);
+    check('create maintenance batteries only', r.status === 201);
+    r = await call('GET', `/api/report?from=${from}&to=${to}&type=maintenance&movement=batteries`, null, token);
+    check('maintenance report batteries filter',
+      r.data.item === 'batteries' && r.data.summary.maintenanceTotal === 3 &&
+      r.data.summary.maintenanceBatteries.N === 2 && r.data.summary.maintenanceBatteries.S === 1 &&
+      r.data.summary.operations === 2 &&
+      r.data.rows.every((m) => m.type === 'maintenance' &&
+        Object.values(m.devices).every((v) => v === 0)),
+      JSON.stringify(r.data.summary));
+    r = await call('GET', `/api/report?from=${from}&to=${to}&type=maintenance&movement=devices`, null, token);
+    check('maintenance report devices filter',
+      r.data.item === 'devices' && r.data.summary.maintenanceTotal === 4 &&
+      r.data.summary.maintenanceDevices.n === 4 &&
+      r.data.summary.operations === 2 &&
+      r.data.rows.every((m) => m.type === 'maintenance' &&
+        Object.values(m.batteries).every((v) => v === 0)),
+      JSON.stringify(r.data.summary));
+    const appJs = await (await fetch(BASE + '/app.js')).text();
+    check('reports UI: maintenance item filter present',
+      appJs.includes('applyReportType') && appJs.includes("value=\"batteries\"") &&
+      appJs.includes("value=\"devices\"") && appJs.includes('itemBatteries'));
+
     r = await call('POST', '/api/settings/location', { lat: 30.050000, lng: 31.240000, radius: 200 }, token);
     check('manager sets warehouse location', r.status === 200 && r.data.radius === 200);
 

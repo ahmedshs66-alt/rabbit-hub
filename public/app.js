@@ -43,7 +43,8 @@ const I18N = {
     maintDevices: 'أجهزة صيانة', distDevices: 'أجهزة توزيع',
     handoverSave: 'تسليم الشفت وتبليغ واتساب', handoverLog: 'سجل التسليم والتسلم',
     accept: 'قبول الاستلام', accepted: 'تم الاستلام ✓',
-    reportType: 'نوع التقرير', movement: 'الحركة', period: 'الفترة',
+    reportType: 'نوع التقرير', movement: 'الحركة', period: 'الفترة', item: 'الصنف',
+    itemBatteries: 'بطاريات', itemDevices: 'أجهزة',
     typeBoth: 'أجهزة + بطاريات', typeBatteries: 'بطاريات فقط', typeDevices: 'أجهزة فقط',
     typeMaintenance: 'المستلم من فريق الصيانة', typeInventory: 'جرد البطاريات',
     moveBoth: 'استلامات وتسليمات', moveReceipt: 'استلامات فقط', moveDelivery: 'تسليمات فقط',
@@ -122,7 +123,8 @@ const I18N = {
     maintDevices: 'Maintenance devices', distDevices: 'Distribution devices',
     handoverSave: 'Hand over & notify WhatsApp', handoverLog: 'Handover log',
     accept: 'Accept receipt', accepted: 'Received ✓',
-    reportType: 'Report type', movement: 'Movement', period: 'Period',
+    reportType: 'Report type', movement: 'Movement', period: 'Period', item: 'Item',
+    itemBatteries: 'Batteries', itemDevices: 'Devices',
     typeBoth: 'Devices + batteries', typeBatteries: 'Batteries only', typeDevices: 'Devices only',
     typeMaintenance: 'From maintenance team', typeInventory: 'Battery inventory',
     moveBoth: 'Receipts & deliveries', moveReceipt: 'Receipts only', moveDelivery: 'Deliveries only',
@@ -912,14 +914,14 @@ function showReports() {
     ${backRow(t('reports'))}
     <div class="card">
       <div class="field"><label>${t('reportType')}</label>
-        <div class="select-box"><select id="rp-type">
+        <div class="select-box"><select id="rp-type" onchange="applyReportType()">
           <option value="both">${t('typeBoth')}</option>
           <option value="batteries">${t('typeBatteries')}</option>
           <option value="devices">${t('typeDevices')}</option>
           <option value="maintenance">${t('typeMaintenance')}</option>
           <option value="inventory">${t('typeInventory')}</option>
         </select></div></div>
-      <div class="field"><label>${t('movement')}</label>
+      <div class="field"><label id="rp-movement-label">${t('movement')}</label>
         <div class="select-box"><select id="rp-movement">
           <option value="both">${t('moveBoth')}</option>
           <option value="receipt">${t('moveReceipt')}</option>
@@ -943,6 +945,23 @@ function showReports() {
     </div>
     <div id="rp-out"></div>`);
 }
+// Maintenance report: the second filter becomes الصنف — بطاريات / أجهزة only.
+window.applyReportType = () => {
+  const type = $('#rp-type').value;
+  const sel = $('#rp-movement');
+  if (type === 'maintenance') {
+    $('#rp-movement-label').textContent = t('item');
+    sel.innerHTML = `
+          <option value="batteries">${t('itemBatteries')}</option>
+          <option value="devices">${t('itemDevices')}</option>`;
+  } else {
+    $('#rp-movement-label').textContent = t('movement');
+    sel.innerHTML = `
+          <option value="both">${t('moveBoth')}</option>
+          <option value="receipt">${t('moveReceipt')}</option>
+          <option value="delivery">${t('moveDelivery')}</option>`;
+  }
+};
 window.applyPreset = () => {
   const preset = $('#rp-preset').value;
   const now = new Date();
@@ -997,7 +1016,9 @@ window.runReport = async () => {
   }
 
   const s = data.summary;
-  const showB = type !== 'devices', showD = type !== 'batteries';
+  const isMaint = type === 'maintenance';
+  const showB = isMaint ? movement !== 'devices' : type !== 'devices';
+  const showD = isMaint ? movement !== 'batteries' : type !== 'batteries';
   const detailRows = data.rows.map((m) => {
     const w = fmtDateTime(m.createdAt);
     const parts = [];
@@ -1007,8 +1028,14 @@ window.runReport = async () => {
       <td>${esc(m.area)}</td><td class="num">${parts.join(' · ') || '—'}</td>
       <td class="num">${w.date}<br>${w.time}</td><td>${esc(m.byName)}</td></tr>`;
   }).join('');
-  const maxArea = Math.max(1, ...data.analytics.byArea.map((a) => a.receipt + a.delivery));
-  lastReportText = [
+  const areaTotal = (a) => a.receipt + a.delivery + (a.maintenance || 0);
+  const maxArea = Math.max(1, ...data.analytics.byArea.map(areaTotal));
+  const reportHeading = isMaint ? t('typeMaintenance') : t('reportTitle');
+  lastReportText = isMaint ? [
+    `${reportHeading} — ${movement === 'devices' ? t('itemDevices') : t('itemBatteries')} — ${period}`,
+    `${t('total')}: ${s.maintenanceTotal} (${showB ? countsText(s.maintenanceBatteries, BATT) : ''} ${showD ? countsText(s.maintenanceDevices, DEV) : ''})`.trim(),
+    `${t('operations')}: ${s.operations}`,
+  ].join('\n') : [
     `${t('reportTitle')} — ${period}`,
     `${t('todayReceipt')}: ${s.receiptTotal} (${countsText(s.receiptBatteries, BATT)} ${countsText(s.receiptDevices, DEV)})`.trim(),
     `${t('todayDelivery')}: ${s.deliveryTotal} (${countsText(s.deliveryBatteries, BATT)} ${countsText(s.deliveryDevices, DEV)})`.trim(),
@@ -1016,25 +1043,30 @@ window.runReport = async () => {
   ].join('\n');
   $('#rp-out').innerHTML = `
     <div class="report-sheet">
-      <div class="report-head"><h3>${t('reportTitle')}</h3><div>${period}</div></div>
+      <div class="report-head"><h3>${reportHeading}</h3><div>${period}</div></div>
       <div class="report-body">
         <div class="sum-boxes">
+          ${isMaint ? `
+          <div class="sum-box" style="background:#e0f2f1;color:#00695c"><b>${fmtNum(s.maintenanceTotal)}</b><span>${movement === 'devices' ? t('itemDevices') : t('itemBatteries')}</span></div>
+          <div class="sum-box" style="background:#e3f2fd;color:#1565c0"><b>${fmtNum(s.operations)}</b><span>${t('operations')}</span></div>` : `
           <div class="sum-box" style="background:#e2f5e8;color:#006941"><b>${fmtNum(s.receiptTotal)}</b><span>${t('receipt')}</span></div>
           <div class="sum-box" style="background:#efe9ff;color:#5e35b1"><b>${fmtNum(s.deliveryTotal)}</b><span>${t('delivery')}</span></div>
-          <div class="sum-box" style="background:#e3f2fd;color:#1565c0"><b>${fmtNum(s.operations)}</b><span>${t('operations')}</span></div>
+          <div class="sum-box" style="background:#e3f2fd;color:#1565c0"><b>${fmtNum(s.operations)}</b><span>${t('operations')}</span></div>`}
         </div>
         ${showB ? `<table><tr><th>${t('batteries')}</th>${BATT.map((k) => `<th class="num">${k}</th>`).join('')}</tr>
+          ${isMaint ? `<tr><td>${t('maintenance')}</td>${BATT.map((k) => `<td class="num">${fmtNum(s.maintenanceBatteries[k])}</td>`).join('')}</tr>` : `
           <tr><td>${t('receipt')}</td>${BATT.map((k) => `<td class="num">${fmtNum(s.receiptBatteries[k])}</td>`).join('')}</tr>
-          <tr><td>${t('delivery')}</td>${BATT.map((k) => `<td class="num">${fmtNum(s.deliveryBatteries[k])}</td>`).join('')}</tr></table>` : ''}
+          <tr><td>${t('delivery')}</td>${BATT.map((k) => `<td class="num">${fmtNum(s.deliveryBatteries[k])}</td>`).join('')}</tr>`}</table>` : ''}
         ${showD ? `<table><tr><th>${t('devices')}</th>${DEV.map((k) => `<th class="num">${k}</th>`).join('')}</tr>
+          ${isMaint ? `<tr><td>${t('maintenance')}</td>${DEV.map((k) => `<td class="num">${fmtNum(s.maintenanceDevices[k])}</td>`).join('')}</tr>` : `
           <tr><td>${t('receipt')}</td>${DEV.map((k) => `<td class="num">${fmtNum(s.receiptDevices[k])}</td>`).join('')}</tr>
-          <tr><td>${t('delivery')}</td>${DEV.map((k) => `<td class="num">${fmtNum(s.deliveryDevices[k])}</td>`).join('')}</tr></table>` : ''}
+          <tr><td>${t('delivery')}</td>${DEV.map((k) => `<td class="num">${fmtNum(s.deliveryDevices[k])}</td>`).join('')}</tr>`}</table>` : ''}
         <h3>${t('analytics')}</h3>
-        <div class="muted">${t('netMovement')}: <b dir="ltr">${fmtNum(s.net)}</b></div>
+        ${isMaint ? '' : `<div class="muted">${t('netMovement')}: <b dir="ltr">${fmtNum(s.net)}</b></div>`}
         ${data.analytics.byArea.map((a) => `
           <div class="bar-row"><span class="lbl">${esc(a.area)}</span>
-          <span class="bar-track"><span class="bar-fill" style="display:block;width:${Math.round(((a.receipt + a.delivery) / maxArea) * 100)}%"></span></span>
-          <span class="val">${fmtNum(a.receipt + a.delivery)}</span></div>`).join('')}
+          <span class="bar-track"><span class="bar-fill" style="display:block;width:${Math.round((areaTotal(a) / maxArea) * 100)}%"></span></span>
+          <span class="val">${fmtNum(areaTotal(a))}</span></div>`).join('')}
         <table><tr><th>${t('movement')}</th><th>${t('area')}</th><th class="num">${t('count')}</th><th class="num">${t('period')}</th><th>${t('responsible')}</th></tr>
         ${detailRows || `<tr><td colspan="5" class="muted">${t('noData')}</td></tr>`}</table>
       </div>
