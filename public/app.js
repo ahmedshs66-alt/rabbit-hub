@@ -57,7 +57,10 @@ const I18N = {
     byArea: 'حسب المنطقة', receipt: 'استلام', delivery: 'تسليم', operations: 'عمليات',
     addUser: 'إضافة مستخدم', role: 'الصلاحية', edit: 'تعديل', del: 'مسح',
     editMovement: 'تعديل الحركة', movementUpdated: 'اتعدلت الحركة ✓',
-    notOwner: 'تقدر تعدل الحركات اللي سجلتها بس', edited: 'اتعدلت',
+    notOwner: 'تقدر تعدل أو تحذف الحركات اللي سجلتها بس', edited: 'اتعدلت',
+    saving: 'بيحفظ…', deleteMovement: 'حذف', movementDeleted: 'اتحذفت الحركة ✓',
+    confirmDeleteMovement: 'تحذف الحركة دي من السجل؟',
+    idempotencyConflict: 'دي اتحفظت خلاص، لو عايز تسجل واحدة جديدة دوس حفظ تاني',
     newPassword: 'كلمة مرور جديدة (اختياري)', saveChanges: 'حفظ التعديلات',
     usersHint: 'الاسم الحقيقي هو اللي يظهر كمسؤول واللي فتح الشفت. تقدر تضيف مستخدمين من غير حد.',
     locationHint: 'الموظفين يدخلوا من محيط المخزن بس، والمدير يدخل من أي مكان.',
@@ -133,7 +136,10 @@ const I18N = {
     byArea: 'By area', receipt: 'Receipt', delivery: 'Delivery', operations: 'Operations',
     addUser: 'Add user', role: 'Role', edit: 'Edit', del: 'Delete',
     editMovement: 'Edit movement', movementUpdated: 'Movement updated ✓',
-    notOwner: 'You can only edit movements you recorded', edited: 'Edited',
+    notOwner: 'You can only edit or delete movements you recorded', edited: 'Edited',
+    saving: 'Saving…', deleteMovement: 'Delete', movementDeleted: 'Movement deleted ✓',
+    confirmDeleteMovement: 'Delete this movement from the log?',
+    idempotencyConflict: 'That was already saved; tap Save again to record a new one',
     newPassword: 'New password (optional)', saveChanges: 'Save changes',
     usersHint: 'The real name shows as responsible / who opened the shift. Unlimited users.',
     locationHint: 'Employees sign in only near the warehouse; the manager from anywhere.',
@@ -188,6 +194,19 @@ function toast(msg) {
   el._h = setTimeout(() => el.classList.remove('show'), 2600);
 }
 
+// One idempotency key per form render; rotated after a successful save so a
+// deliberate next entry is new, while repeated taps/replays dedupe server-side.
+const newIdemKey = () => (crypto.randomUUID ? crypto.randomUUID()
+  : `k${Date.now()}-${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`);
+// Disable a save button while its request is in flight; returns a restore fn.
+function lockSaveBtn(btn) {
+  if (!btn) return () => {};
+  const label = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = t('saving');
+  return () => { btn.disabled = false; btn.textContent = label; };
+}
+
 async function api(path, opts = {}) {
   const res = await fetch('/api' + path, {
     method: opts.method || 'GET',
@@ -205,7 +224,7 @@ function errText(data) {
     location_required: 'locationRequired', outside_warehouse: 'outsideWarehouse',
     empty_counts: 'emptyCounts', invalid_fields: 'invalidFields', username_taken: 'usernameTaken',
     wrong_current_password: 'wrongCurrentPassword', password_mismatch: 'passwordMismatch',
-    same_password: 'samePassword', not_owner: 'notOwner',
+    same_password: 'samePassword', not_owner: 'notOwner', idempotency_conflict: 'idempotencyConflict',
   };
   return t(map[data?.error] || 'serverError');
 }
@@ -540,8 +559,12 @@ async function copyText(text) {
 }
 window.copyText = copyText;
 
+let movementIdemKey = newIdemKey();
+let savingMovement = false;
 function showMovement(type, existing = null) {
   state.screen = type;
+  movementIdemKey = newIdemKey();
+  savingMovement = false;
   const sec = SECTIONS.find((s) => s.key === type);
   const editId = existing?.id || '';
   shell(`
@@ -566,33 +589,48 @@ window.editMovement = (id) => {
   if (item) showMovement(item.kind, item);
 };
 window.saveMovement = async (type, force, editId = '') => {
-  const body = {
-    type, force,
-    area: $('#mv-area')?.value,
-    batteries: readCounts('mv-b', BATT),
-    devices: readCounts('mv-d', DEV),
-    notes: $('#mv-notes').value.trim(),
-  };
-  const { status, data } = editId
-    ? await api('/movements/' + editId, { method: 'PUT', body })
-    : await api('/movements', { method: 'POST', body });
-  if (status === 409 && data.error === 'duplicate') {
-    $('#form-err').innerHTML = `<div class="err">${t('duplicateWarn')} ${esc(data.duplicateOf.by)} (${fmtDateTime(data.duplicateOf.at).time}). ${t('duplicateQ')}
-      <div class="btn-row"><button class="btn" onclick="saveMovement('${type}',true,'${editId}')">${t('yesSave')}</button>
-      <button class="btn secondary" onclick="document.getElementById('form-err').innerHTML=''">${t('cancel')}</button></div></div>`;
-    return;
+  if (savingMovement) return; // repeated taps while saving do nothing
+  savingMovement = true;
+  const unlock = lockSaveBtn($('#mv-save'));
+  const unlockForce = lockSaveBtn($('#mv-force-save'));
+  try {
+    const body = {
+      type, force, idempotencyKey: movementIdemKey,
+      area: $('#mv-area')?.value,
+      batteries: readCounts('mv-b', BATT),
+      devices: readCounts('mv-d', DEV),
+      notes: $('#mv-notes').value.trim(),
+    };
+    const { status, data } = editId
+      ? await api('/movements/' + editId, { method: 'PUT', body })
+      : await api('/movements', { method: 'POST', body });
+    if (status === 409 && data.error === 'duplicate') {
+      $('#form-err').innerHTML = `<div class="err">${t('duplicateWarn')} ${esc(data.duplicateOf.by)} (${fmtDateTime(data.duplicateOf.at).time}). ${t('duplicateQ')}
+        <div class="btn-row"><button class="btn" id="mv-force-save" onclick="saveMovement('${type}',true,'${editId}')">${t('yesSave')}</button>
+        <button class="btn secondary" onclick="document.getElementById('form-err').innerHTML=''">${t('cancel')}</button></div></div>`;
+      return;
+    }
+    if (status !== (editId ? 200 : 201)) {
+      if (data.error === 'idempotency_conflict') movementIdemKey = newIdemKey();
+      $('#form-err').innerHTML = `<div class="err">${errText(data)}</div>`;
+      return;
+    }
+    movementIdemKey = newIdemKey(); // next deliberate entry is a new movement
+    $('#form-err').innerHTML = '';
+    const msg = movementMessage(type, body.batteries, body.devices);
+    const mvId = data.movement.id;
+    $('#mv-done').innerHTML = `
+      <div class="ok">${editId ? t('movementUpdated') : t('saved')}</div>
+      <button class="btn whatsapp" onclick="notifyWhatsapp('${mvId}', this)">✓ ${t('notifyWhatsapp')}</button>
+      <button class="btn secondary" onclick="copyText(window._lastMsg)">${t('copyMsg')}</button>
+      ${editId ? `<button class="btn secondary" onclick="go('log')">${t('log')}</button>` : ''}`;
+    window._lastMsg = msg;
+    $('#mv-done').scrollIntoView({ behavior: 'smooth' });
+  } finally {
+    savingMovement = false;
+    unlock();
+    unlockForce();
   }
-  if (status !== (editId ? 200 : 201)) { $('#form-err').innerHTML = `<div class="err">${errText(data)}</div>`; return; }
-  $('#form-err').innerHTML = '';
-  const msg = movementMessage(type, body.batteries, body.devices);
-  const mvId = data.movement.id;
-  $('#mv-done').innerHTML = `
-    <div class="ok">${editId ? t('movementUpdated') : t('saved')}</div>
-    <button class="btn whatsapp" onclick="notifyWhatsapp('${mvId}', this)">✓ ${t('notifyWhatsapp')}</button>
-    <button class="btn secondary" onclick="copyText(window._lastMsg)">${t('copyMsg')}</button>
-    ${editId ? `<button class="btn secondary" onclick="go('log')">${t('log')}</button>` : ''}`;
-  window._lastMsg = msg;
-  $('#mv-done').scrollIntoView({ behavior: 'smooth' });
 };
 window.notifyWhatsapp = (id, btn) => {
   api(`/movements/${id}/notified`, { method: 'POST' });
@@ -601,8 +639,12 @@ window.notifyWhatsapp = (id, btn) => {
 };
 
 // ---------------- inventory ----------------
+let inventoryIdemKey = newIdemKey();
+let savingInventory = false;
 async function showInventory() {
   state.screen = 'inventory';
+  inventoryIdemKey = newIdemKey();
+  savingInventory = false;
   shell(`${backRow(t('inventory'))}<div class="card muted">…</div>`);
   const { data } = await api('/inventory');
   const latest = data.latest;
@@ -630,21 +672,41 @@ async function showInventory() {
   updateTotals();
 }
 window.saveInventory = async () => {
-  const body = { charged: readCounts('inv-c', BATT), uncharged: readCounts('inv-u', BATT) };
-  const { status, data } = await api('/inventory', { method: 'POST', body });
-  if (status !== 201) { $('#form-err').innerHTML = `<div class="err">${errText(data)}</div>`; return; }
-  const btn = $('#inv-save');
-  btn.style.background = '#1b8a3c';
-  btn.textContent = '✓ ' + t('saved');
-  toast(t('saved'));
-  setTimeout(showInventory, 900);
+  if (savingInventory) return;
+  savingInventory = true;
+  const unlock = lockSaveBtn($('#inv-save'));
+  let savedOk = false;
+  try {
+    const body = { charged: readCounts('inv-c', BATT), uncharged: readCounts('inv-u', BATT), idempotencyKey: inventoryIdemKey };
+    const { status, data } = await api('/inventory', { method: 'POST', body });
+    if (status !== 201) {
+      if (data.error === 'idempotency_conflict') inventoryIdemKey = newIdemKey();
+      $('#form-err').innerHTML = `<div class="err">${errText(data)}</div>`;
+      return;
+    }
+    inventoryIdemKey = newIdemKey();
+    savedOk = true;
+    const btn = $('#inv-save');
+    btn.style.background = '#1b8a3c';
+    btn.textContent = '✓ ' + t('saved');
+    btn.disabled = true; // stays locked until the screen reloads
+    toast(t('saved'));
+    setTimeout(showInventory, 900);
+  } finally {
+    if (!savedOk) unlock();
+    savingInventory = false;
+  }
 };
 
 // ---------------- handover ----------------
 let handoverSource = 'manual';
+let handoverIdemKey = newIdemKey();
+let savingHandover = false;
 async function showHandover() {
   state.screen = 'handover';
   handoverSource = 'manual';
+  handoverIdemKey = newIdemKey();
+  savingHandover = false;
   shell(`${backRow(t('handover'))}<div class="card muted">…</div>`);
   const [usersRes, invRes, hoRes] = await Promise.all([api('/users'), api('/inventory'), api('/handovers')]);
   const users = usersRes.data.users || [];
@@ -673,7 +735,7 @@ async function showHandover() {
         <div class="field"><label>${t('maintDevices')}</label><input id="ho-maint" type="text" inputmode="numeric" value="0" dir="ltr" style="text-align:center"></div>
         <div class="field"><label>${t('distDevices')}</label><input id="ho-dist" type="text" inputmode="numeric" value="0" dir="ltr" style="text-align:center"></div>
       </div>
-      <button class="btn" onclick="saveHandover()">${t('handoverSave')}</button>
+      <button class="btn" id="ho-save" onclick="saveHandover()">${t('handoverSave')}</button>
       <div id="ho-done"></div>
     </div>
     <div class="card">
@@ -704,29 +766,43 @@ window.setHandoverSource = (src) => {
   }
 };
 window.saveHandover = async () => {
-  const body = {
-    charged: readCounts('ho-c', BATT),
-    uncharged: readCounts('ho-u', BATT),
-    maintDevices: parseInt(enDigits($('#ho-maint').value), 10) || 0,
-    distDevices: parseInt(enDigits($('#ho-dist').value), 10) || 0,
-    receiverName: $('#ho-receiver').value,
-    source: handoverSource,
-  };
-  const { status, data } = await api('/handovers', { method: 'POST', body });
-  if (status !== 201) { $('#form-err').innerHTML = `<div class="err">${errText(data)}</div>`; return; }
-  const h = data.handover;
-  const lines = [t('handoverMsg'),
-    `${t('batteries')} ${t('charged')}: ${countsText(h.charged, BATT) || 0}`,
-    `${t('batteries')} ${t('uncharged')}: ${countsText(h.uncharged, BATT) || 0}`,
-    `${t('total')} ${t('batteries')}: ${h.batteryTotal}`,
-    `${t('maintDevices')}: ${h.maintDevices}`,
-    `${t('distDevices')}: ${h.distDevices}`];
-  window._lastMsg = lines.join('\n');
-  $('#ho-done').innerHTML = `
-    <div class="ok">${t('saved')}</div>
-    <button class="btn whatsapp" onclick="window.open('https://wa.me/?text='+encodeURIComponent(window._lastMsg),'_blank')">✓ ${t('notifyWhatsapp')}</button>
-    <button class="btn secondary" onclick="copyText(window._lastMsg)">${t('copyMsg')}</button>`;
-  $('#ho-done').scrollIntoView({ behavior: 'smooth' });
+  if (savingHandover) return;
+  savingHandover = true;
+  const unlock = lockSaveBtn($('#ho-save'));
+  try {
+    const body = {
+      charged: readCounts('ho-c', BATT),
+      uncharged: readCounts('ho-u', BATT),
+      maintDevices: parseInt(enDigits($('#ho-maint').value), 10) || 0,
+      distDevices: parseInt(enDigits($('#ho-dist').value), 10) || 0,
+      receiverName: $('#ho-receiver').value,
+      source: handoverSource,
+      idempotencyKey: handoverIdemKey,
+    };
+    const { status, data } = await api('/handovers', { method: 'POST', body });
+    if (status !== 201) {
+      if (data.error === 'idempotency_conflict') handoverIdemKey = newIdemKey();
+      $('#form-err').innerHTML = `<div class="err">${errText(data)}</div>`;
+      return;
+    }
+    handoverIdemKey = newIdemKey();
+    const h = data.handover;
+    const lines = [t('handoverMsg'),
+      `${t('batteries')} ${t('charged')}: ${countsText(h.charged, BATT) || 0}`,
+      `${t('batteries')} ${t('uncharged')}: ${countsText(h.uncharged, BATT) || 0}`,
+      `${t('total')} ${t('batteries')}: ${h.batteryTotal}`,
+      `${t('maintDevices')}: ${h.maintDevices}`,
+      `${t('distDevices')}: ${h.distDevices}`];
+    window._lastMsg = lines.join('\n');
+    $('#ho-done').innerHTML = `
+      <div class="ok">${t('saved')}</div>
+      <button class="btn whatsapp" onclick="window.open('https://wa.me/?text='+encodeURIComponent(window._lastMsg),'_blank')">✓ ${t('notifyWhatsapp')}</button>
+      <button class="btn secondary" onclick="copyText(window._lastMsg)">${t('copyMsg')}</button>`;
+    $('#ho-done').scrollIntoView({ behavior: 'smooth' });
+  } finally {
+    savingHandover = false;
+    unlock();
+  }
 };
 window.acceptHandover = async (id) => {
   await api(`/handovers/${id}/accept`, { method: 'POST' });
@@ -772,10 +848,26 @@ async function showLog() {
           <span class="when">${w.date} · ${w.time}</span></div>
           ${['receipt', 'delivery', 'maintenance'].includes(i.kind) &&
             (i.byId === state.user.id || state.user.role === 'manager')
-            ? `<div style="margin-top:8px"><button class="small-btn" onclick="editMovement('${i.id}')">✎ ${t('edit')}</button></div>` : ''}
+            ? `<div style="margin-top:8px;display:flex;gap:8px">
+                <button class="small-btn" onclick="editMovement('${i.id}')">✎ ${t('edit')}</button>
+                <button class="small-btn danger" onclick="deleteMovement('${i.id}', this)">🗑 ${t('deleteMovement')}</button>
+              </div>` : ''}
         </div></div>`;
     }).join('')}</div>` : `<div class="card muted">${t('noData')}</div>`}`);
 }
+
+window.deleteMovement = async (id, btn) => {
+  if (!confirm(t('confirmDeleteMovement'))) return;
+  if (btn) btn.disabled = true;
+  const { status, data } = await api('/movements/' + id, { method: 'DELETE' });
+  if (status !== 200) {
+    if (btn) btn.disabled = false;
+    toast(errText(data));
+    return;
+  }
+  toast(t('movementDeleted'));
+  showLog();
+};
 
 // ---------------- dashboard ----------------
 async function showDashboard() {

@@ -176,6 +176,78 @@ async function call(method, p, body, token) {
       console.log('SKIP  edit permission checks — no shift open at test time');
     }
 
+    // ----- idempotency: repeated save = one record -----
+    const idemBody = { type: 'delivery', area: 'المقطم', batteries: { Y: 2 }, devices: {}, idempotencyKey: 'test-idem-movement-1' };
+    const opsBefore = (await call('GET', '/api/dashboard', null, token)).data.operations;
+    const first = await call('POST', '/api/movements', idemBody, token);
+    r = await call('POST', '/api/movements', idemBody, token);
+    check('idempotent movement replay returns same record', first.status === 201 && r.status === 201 &&
+      r.data.movement.id === first.data.movement.id && r.data.deduped === true, JSON.stringify(r.data));
+    const [par1, par2] = await Promise.all([
+      call('POST', '/api/movements', { type: 'receipt', area: 'حلوان', batteries: { C: 3 }, devices: {}, idempotencyKey: 'test-idem-parallel-1' }, token),
+      call('POST', '/api/movements', { type: 'receipt', area: 'حلوان', batteries: { C: 3 }, devices: {}, idempotencyKey: 'test-idem-parallel-1' }, token),
+    ]);
+    check('parallel double-submit = one movement', par1.status === 201 && par2.status === 201 &&
+      par1.data.movement.id === par2.data.movement.id, `${par1.data.movement?.id} vs ${par2.data.movement?.id}`);
+    r = await call('GET', '/api/movements', null, token);
+    check('idempotency keys stored once each',
+      r.data.movements.filter((m) => m.idempotencyKey === 'test-idem-movement-1').length === 1 &&
+      r.data.movements.filter((m) => m.idempotencyKey === 'test-idem-parallel-1').length === 1);
+    r = await call('GET', '/api/dashboard', null, token);
+    check('dashboard operations grew by 2, not 4', r.data.operations === opsBefore + 2,
+      `before=${opsBefore} after=${r.data.operations}`);
+    r = await call('POST', '/api/movements', { ...idemBody, batteries: { Y: 5 } }, token);
+    check('same key + different payload conflicts', r.status === 409 && r.data.error === 'idempotency_conflict');
+
+    const invBody = { charged: { N: 0, S: 2, Y: 3, C: 12 }, uncharged: { N: 40, S: 45, Y: 11, C: 4 }, idempotencyKey: 'test-idem-inventory-1' };
+    const inv1 = await call('POST', '/api/inventory', invBody, token);
+    r = await call('POST', '/api/inventory', invBody, token);
+    check('idempotent inventory replay', inv1.status === 201 && r.status === 201 &&
+      r.data.inventory.id === inv1.data.inventory.id && r.data.deduped === true);
+    r = await call('GET', '/api/inventory', null, token);
+    check('inventory key stored once', r.data.inventory.filter((i) => i.idempotencyKey === 'test-idem-inventory-1').length === 1);
+
+    const hoBody = { charged: { S: 2 }, uncharged: { N: 1 }, maintDevices: 1, distDevices: 2, receiverName: 'موظف تجريبي', source: 'manual', idempotencyKey: 'test-idem-handover-1' };
+    const ho1 = await call('POST', '/api/handovers', hoBody, token);
+    r = await call('POST', '/api/handovers', hoBody, token);
+    check('idempotent handover replay', ho1.status === 201 && r.status === 201 &&
+      r.data.handover.id === ho1.data.handover.id && r.data.deduped === true);
+    r = await call('GET', '/api/handovers', null, token);
+    check('handover key stored once', r.data.handovers.filter((h) => h.idempotencyKey === 'test-idem-handover-1').length === 1);
+
+    // ----- delete movement -----
+    r = await call('POST', '/api/movements', { type: 'delivery', area: 'الرحاب', batteries: { Y: 1 }, devices: {} }, token);
+    const delId = r.data.movement.id;
+    const dashBefore = (await call('GET', '/api/dashboard', null, token)).data;
+    r = await call('DELETE', `/api/movements/${delId}`, null, token);
+    check('manager deletes own movement', r.status === 200 && r.data.ok === true);
+    r = await call('GET', '/api/dashboard', null, token);
+    check('dashboard totals drop after delete', r.data.deliveries === dashBefore.deliveries - 1 &&
+      r.data.operations === dashBefore.operations - 1, JSON.stringify(r.data));
+    r = await call('GET', '/api/log', null, token);
+    check('deleted movement gone from log', !r.data.items.some((i) => i.id === delId));
+    r = await call('DELETE', `/api/movements/${delId}`, null, token);
+    check('delete missing movement 404', r.status === 404);
+    r = await call('DELETE', `/api/movements/${deliveryId}`);
+    check('delete unauthenticated rejected', r.status === 401);
+
+    const health2 = (await call('GET', '/api/health')).data;
+    if (health2.openShifts.length) {
+      r = await call('POST', '/api/login', { username: 'emp1', pin: '111111', shift: health2.openShifts[0] });
+      const empTok2 = r.data.token;
+      r = await call('DELETE', `/api/movements/${deliveryId}`, null, empTok2);
+      check('employee cannot delete another user movement', r.status === 403 && r.data.error === 'not_owner', JSON.stringify(r.data));
+      r = await call('POST', '/api/movements', { type: 'receipt', area: 'الرحاب', batteries: { S: 1 }, devices: {} }, empTok2);
+      const empDelId = r.data.movement.id;
+      r = await call('DELETE', `/api/movements/${empDelId}`, null, empTok2);
+      check('employee deletes own movement', r.status === 200);
+      r = await call('POST', '/api/movements', { type: 'receipt', area: 'الرحاب', batteries: { S: 2 }, devices: {} }, empTok2);
+      r = await call('DELETE', `/api/movements/${r.data.movement.id}`, null, token);
+      check('manager deletes any movement', r.status === 200);
+    } else {
+      console.log('SKIP  delete permission checks — no shift open at test time');
+    }
+
     r = await call('POST', '/api/settings/location', { lat: 30.050000, lng: 31.240000, radius: 200 }, token);
     check('manager sets warehouse location', r.status === 200 && r.data.radius === 200);
 

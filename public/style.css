@@ -155,6 +155,7 @@ td.num,th.num{direction:ltr;text-align:center;font-weight:700}
 .chip.emp{background:#eef2f7;color:#44586b}
 .small-btn{border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:7px 12px;font-weight:700}
 .small-btn.danger{color:var(--red);border-color:#f3caca}
+.small-btn:disabled{opacity:.55}
 
 footer.credit{text-align:center;color:#33513f;padding:18px 10px 30px;font-size:14px}
 footer.credit img{width:34px;height:34px;border-radius:9px;vertical-align:middle;margin-inline-end:6px}
