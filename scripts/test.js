@@ -593,8 +593,49 @@ async function call(method, p, body, token) {
       appJsSave.includes('if (savingHandover || handoverSaved) return'));
     const swJs = await (await fetch(BASE + '/sw.js')).text();
     const indexHtml = await (await fetch(BASE + '/')).text();
-    check('cache-busted shell (SW v6 + versioned app.js)',
-      swJs.includes('rabbit-hub-v6-') && /app\.js\?v=/.test(indexHtml) && /app\.js\?v=/.test(swJs));
+    check('cache-busted shell (SW v7 + versioned app.js)',
+      swJs.includes('rabbit-hub-v7-') && /app\.js\?v=/.test(indexHtml) && /app\.js\?v=/.test(swJs));
+
+    // ----- shift filter: الكل / صباحي / مسائي / ليلي (Ahmed, 2026-12-15) -----
+    // Manager token is a morning-shift session; add an evening movement via
+    // a second manager session so morning/evening separation is real.
+    const dashAll0 = (await call('GET', '/api/dashboard?shift=all', null, token)).data;
+    const dashMorning0 = (await call('GET', '/api/dashboard?shift=morning', null, token)).data;
+    const eveTok = (await call('POST', '/api/login', { username: 'ahmed', pin: '123456', shift: 'evening' })).data.token;
+    r = await call('POST', '/api/movements', { type: 'receipt', area: 'المقطم', batteries: { N: 10 }, devices: {} }, eveTok);
+    check('shift filter setup: evening movement recorded', r.status === 201 && r.data.movement.shift === 'evening', JSON.stringify(r.data));
+    const eveMvId = r.data.movement.id;
+    const dashMorning = (await call('GET', '/api/dashboard?shift=morning', null, token)).data;
+    const dashEvening = (await call('GET', '/api/dashboard?shift=evening', null, token)).data;
+    const dashAll = (await call('GET', '/api/dashboard?shift=all', null, token)).data;
+    check('shift filter: morning numbers unchanged by evening movement',
+      dashMorning.receipts === dashMorning0.receipts && dashMorning.operations === dashMorning0.operations,
+      JSON.stringify({ dashMorning, dashMorning0 }));
+    check('shift filter: evening numbers include only evening',
+      dashEvening.receipts >= 10 && dashEvening.shift === 'evening', JSON.stringify(dashEvening));
+    check('shift filter: الكل sums whole day',
+      dashAll.receipts === dashAll0.receipts + 10 && dashAll.operations === dashAll0.operations + 1 &&
+      dashAll.receipts === dashMorning.receipts + dashEvening.receipts +
+        (await call('GET', '/api/dashboard?shift=night', null, token)).data.receipts,
+      JSON.stringify({ dashAll, dashMorning, dashEvening }));
+    const logEvening = (await call('GET', '/api/log?shift=evening', null, token)).data;
+    check('shift filter: log evening only today evening records',
+      logEvening.items.some((i) => i.id === eveMvId) &&
+      logEvening.items.every((i) => i.shift === 'evening'),
+      JSON.stringify(logEvening.items.map((i) => [i.kind, i.shift])));
+    const logMorning = (await call('GET', '/api/log?shift=morning', null, token)).data;
+    check('shift filter: log morning excludes evening movement',
+      !logMorning.items.some((i) => i.id === eveMvId) &&
+      logMorning.items.every((i) => i.shift === 'morning'));
+    const logAll = (await call('GET', '/api/log?shift=all', null, token)).data;
+    check('shift filter: log الكل includes everything',
+      logAll.items.some((i) => i.id === eveMvId) && logAll.items.length >= logEvening.items.length);
+    const appJsShift = await (await fetch(BASE + '/app.js')).text();
+    check('shift filter UI present on home/dashboard/log (ar/en)',
+      appJsShift.includes('shiftFilterRow') && appJsShift.includes('setShiftFilter') &&
+      appJsShift.includes('allShifts') && appJsShift.includes('الكل') && appJsShift.includes('All') &&
+      appJsShift.includes("shiftFilterRow('home')") && appJsShift.includes("shiftFilterRow('dashboard')") &&
+      appJsShift.includes("shiftFilterRow('log')") && appJsShift.includes('statLabel'));
 
     r = await call('GET', '/api/me', null, 'bad-token');
     check('bad token rejected', r.status === 401);

@@ -29,7 +29,7 @@ const I18N = {
     wrongCurrentPassword: 'كلمة المرور الحالية غلط',
     passwordMismatch: 'كلمة المرور الجديدة وتأكيدها مش زي بعض',
     samePassword: 'كلمة المرور الجديدة هي نفس الحالية، اختار واحدة مختلفة',
-    todayReceipt: 'استلام اليوم', todayDelivery: 'تسليم اليوم', todayMaint: 'صيانة اليوم', todayOps: 'عمليات اليوم',
+    shiftFilter: 'الشفت', allShifts: 'الكل', shiftReceipt: 'استلام الشفت', shiftDelivery: 'تسليم الشفت', shiftMaint: 'صيانة الشفت', shiftOps: 'عمليات الشفت', todayReceipt: 'استلام اليوم', todayDelivery: 'تسليم اليوم', todayMaint: 'صيانة اليوم', todayOps: 'عمليات اليوم',
     area: 'المنطقة', batteries: 'البطاريات', devices: 'الأجهزة', notes: 'ملاحظات (اختياري)',
     areaBatteriesOnly: 'بطاريات المنطقة دي', onlyWord: 'بس', removeWord: 'شيل',
     save: 'حفظ', saved: 'اتحفظت ✓', total: 'الإجمالي', newMovement: 'تسجيل حركة جديدة', newHandover: 'تسليم شفت جديد',
@@ -125,7 +125,7 @@ const I18N = {
     wrongCurrentPassword: 'Current password is wrong',
     passwordMismatch: 'New password and confirmation do not match',
     samePassword: 'New password is the same as the current one; choose a different one',
-    todayReceipt: 'Received today', todayDelivery: 'Delivered today', todayMaint: 'Maintenance today', todayOps: 'Operations today',
+    shiftFilter: 'Shift', allShifts: 'All', shiftReceipt: 'Shift receipts', shiftDelivery: 'Shift deliveries', shiftMaint: 'Shift maintenance', shiftOps: 'Shift operations', todayReceipt: 'Received today', todayDelivery: 'Delivered today', todayMaint: 'Maintenance today', todayOps: 'Operations today',
     area: 'Area', batteries: 'Batteries', devices: 'Devices', notes: 'Notes (optional)',
     areaBatteriesOnly: 'Battery types for this area', onlyWord: 'only', removeWord: 'remove',
     save: 'Save', saved: 'Saved ✓', total: 'Total', newMovement: 'Record a new movement', newHandover: 'New handover',
@@ -217,7 +217,7 @@ const allowedBatteries = (area) => AREA_BATTERIES[area] || BATT;
 const state = {
   lang: localStorage.getItem('rh_lang') || 'ar',
   token: localStorage.getItem('rh_token') || null,
-  user: null, shift: null, screen: 'splash', clockTimer: null,
+  user: null, shift: null, shiftFilter: null, screen: 'splash', clockTimer: null,
 };
 const t = (k) => (I18N[state.lang] && I18N[state.lang][k]) || I18N.ar[k] || k;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -288,7 +288,7 @@ function errText(data) {
   return t(map[data?.error] || 'serverError');
 }
 function logoutLocal() {
-  state.token = null; state.user = null; state.shift = null;
+  state.token = null; state.user = null; state.shift = null; state.shiftFilter = null;
   localStorage.removeItem('rh_token');
 }
 function setLang(lang) {
@@ -528,10 +528,29 @@ function backRow(title, target = 'home') {
   return `<div class="back-row"><h2>${title}</h2><button class="back-btn" onclick="go('${target}')">${t('back')} ${state.lang === 'ar' ? '→' : '←'}</button></div>`;
 }
 
+// Shift selector: الكل / صباحي / مسائي / ليلي — default current shift (Ahmed, 2026-12-15).
+function currentShiftFilter() {
+  if (!state.shiftFilter) state.shiftFilter = state.shift || 'all';
+  return state.shiftFilter;
+}
+function shiftFilterRow(screen) {
+  const cur = currentShiftFilter();
+  const opts = [['all', t('allShifts')], ['morning', t('morning')], ['evening', t('evening')], ['night', t('night')]];
+  return `<div class="card" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+    <b>${t('shiftFilter')}:</b>
+    ${opts.map(([v, label]) => `<button class="small-btn" style="${cur === v ? 'background:#009650;color:#fff;border-color:#009650' : ''}" onclick="setShiftFilter('${v}','${screen}')">${label}</button>`).join('')}
+  </div>`;
+}
+window.setShiftFilter = (v, screen) => { state.shiftFilter = v; render(screen); };
+function statLabel(kind) {
+  const f = currentShiftFilter();
+  if (f === 'all') return t({ receipt: 'todayReceipt', delivery: 'todayDelivery', maint: 'todayMaint', ops: 'todayOps' }[kind]);
+  return `${t({ receipt: 'shiftReceipt', delivery: 'shiftDelivery', maint: 'shiftMaint', ops: 'shiftOps' }[kind])} ${t(f)}`;
+}
 async function showHome() {
   state.screen = 'home';
   shell('<div class="card muted">…</div>', { greet: true });
-  const [{ data }, hoRes] = await Promise.all([api('/dashboard'), api('/handovers')]);
+  const [{ data }, hoRes] = await Promise.all([api('/dashboard?shift=' + currentShiftFilter()), api('/handovers')]);
   const d = data.ok ? data : { receipts: 0, deliveries: 0, maintenance: 0, operations: 0 };
   const pendingForMe = (hoRes.data.handovers || []).filter((h) => handoverStatusOf(h) === 'pending' && isHandoverReceiver(h));
   shell(`
@@ -547,11 +566,12 @@ async function showHome() {
       </div>
       <button class="small-btn" onclick="confirmEndShift()">🕐 ${t('endShift')}</button>
     </div>
+    ${shiftFilterRow('home')}
     <div class="card mini-stats">
-      <div><b>${fmtNum(d.receipts)}</b><span>${t('todayReceipt')}</span></div>
-      <div><b>${fmtNum(d.deliveries)}</b><span>${t('todayDelivery')}</span></div>
-      <div><b>${fmtNum(d.maintenance)}</b><span>${t('todayMaint')}</span></div>
-      <div><b>${fmtNum(d.operations)}</b><span>${t('todayOps')}</span></div>
+      <div><b>${fmtNum(d.receipts)}</b><span>${statLabel('receipt')}</span></div>
+      <div><b>${fmtNum(d.deliveries)}</b><span>${statLabel('delivery')}</span></div>
+      <div><b>${fmtNum(d.maintenance)}</b><span>${statLabel('maint')}</span></div>
+      <div><b>${fmtNum(d.operations)}</b><span>${statLabel('ops')}</span></div>
     </div>
     <div class="grid">
       ${SECTIONS.map((s) => `
@@ -1048,11 +1068,12 @@ const KIND_STYLE = {
 async function showLog() {
   state.screen = 'log';
   shell(`${backRow(t('log'))}<div class="card muted">…</div>`);
-  const { data } = await api('/log');
+  const { data } = await api('/log?shift=' + currentShiftFilter());
   const items = data.items || [];
   window._logItems = items;
   shell(`
     ${backRow(t('log'))}
+    ${shiftFilterRow('log')}
     ${items.length ? `<div class="timeline">${items.map((i) => {
       const st = KIND_STYLE[i.kind] || KIND_STYLE.receipt;
       const w = fmtDateTime(i.at);
@@ -1116,7 +1137,7 @@ window.deleteMovement = async (id, btn) => {
 async function showDashboard() {
   state.screen = 'dashboard';
   shell(`${backRow(t('dashboard'))}<div class="card muted">…</div>`);
-  const { data: d } = await api('/dashboard');
+  const { data: d } = await api('/dashboard?shift=' + currentShiftFilter());
   if (!d.ok) { shell(`${backRow(t('dashboard'))}<div class="card err">${t('serverError')}</div>`); return; }
   const card = (val, label, color, sub = '') => `
     <div class="dash-card"><div class="ring" style="background:${color}22;color:${color}">${fmtNum(val)}</div>
@@ -1124,11 +1145,12 @@ async function showDashboard() {
   const maxArea = Math.max(1, ...(d.byArea || []).map((a) => a.total));
   shell(`
     ${backRow(t('dashboard'))}
+    ${shiftFilterRow('dashboard')}
     <div class="dash-grid">
-      ${card(d.receipts, t('todayReceipt'), '#009650')}
-      ${card(d.deliveries, t('todayDelivery'), '#7c4dff')}
-      ${card(d.maintenance, t('todayMaint'), '#c62828')}
-      ${card(d.operations, t('todayOps'), '#1e88e5')}
+      ${card(d.receipts, statLabel('receipt'), '#009650')}
+      ${card(d.deliveries, statLabel('delivery'), '#7c4dff')}
+      ${card(d.maintenance, statLabel('maint'), '#c62828')}
+      ${card(d.operations, statLabel('ops'), '#1e88e5')}
       ${card(d.latestInventory?.total ?? 0, t('inventory'), '#f28c00',
         d.latestInventory ? `${t('charged')} ${fmtNum(d.latestInventory.charged)} · ${t('uncharged')} ${fmtNum(d.latestInventory.uncharged)}` : t('noData'))}
       ${card(d.net, t('netMovement'), '#006941')}
