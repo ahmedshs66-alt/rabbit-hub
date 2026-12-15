@@ -22,6 +22,13 @@ const I18N = {
     reports: 'التقارير', reportsD: 'تقارير وإحصائيات بالفترة',
     dashboard: 'الأرقام الحالية', dashboardD: 'ملخص شغل النهاردة',
     users: 'المستخدمين', location: 'لوكيشن المخزن', back: 'رجوع', home: 'الرئيسية',
+    changePassword: 'تغيير كلمة المرور', currentPassword: 'كلمة المرور الحالية (6 أرقام)',
+    newPassword6: 'كلمة المرور الجديدة (6 أرقام)', confirmPassword: 'تأكيد كلمة المرور الجديدة',
+    changePasswordBtn: 'تغيير كلمة المرور', passwordChanged: 'كلمة المرور اتغيرت ✓',
+    changePasswordHint: 'تقدر تغير كلمة المرور بتاعتك بنفسك، وادخل بيها من المرة الجاية.',
+    wrongCurrentPassword: 'كلمة المرور الحالية غلط',
+    passwordMismatch: 'كلمة المرور الجديدة وتأكيدها مش زي بعض',
+    samePassword: 'كلمة المرور الجديدة هي نفس الحالية، اختار واحدة مختلفة',
     todayReceipt: 'استلام اليوم', todayDelivery: 'تسليم اليوم', todayMaint: 'صيانة اليوم', todayOps: 'عمليات اليوم',
     area: 'المنطقة', batteries: 'البطاريات', devices: 'الأجهزة', notes: 'ملاحظات (اختياري)',
     save: 'حفظ', saved: 'اتحفظت ✓', total: 'الإجمالي',
@@ -89,6 +96,13 @@ const I18N = {
     reports: 'Reports', reportsD: 'Reports & analytics by period',
     dashboard: 'Current numbers', dashboardD: "Today's work summary",
     users: 'Users', location: 'Warehouse location', back: 'Back', home: 'Home',
+    changePassword: 'Change password', currentPassword: 'Current password (6 digits)',
+    newPassword6: 'New password (6 digits)', confirmPassword: 'Confirm new password',
+    changePasswordBtn: 'Change password', passwordChanged: 'Password changed ✓',
+    changePasswordHint: 'You can change your own password; use the new one next time you sign in.',
+    wrongCurrentPassword: 'Current password is wrong',
+    passwordMismatch: 'New password and confirmation do not match',
+    samePassword: 'New password is the same as the current one; choose a different one',
     todayReceipt: 'Received today', todayDelivery: 'Delivered today', todayMaint: 'Maintenance today', todayOps: 'Operations today',
     area: 'Area', batteries: 'Batteries', devices: 'Devices', notes: 'Notes (optional)',
     save: 'Save', saved: 'Saved ✓', total: 'Total',
@@ -186,6 +200,8 @@ function errText(data) {
     wrong_credentials: 'wrongCredentials', no_shift_open: 'noShiftOpen', shift_not_open: 'shiftNotOpen',
     location_required: 'locationRequired', outside_warehouse: 'outsideWarehouse',
     empty_counts: 'emptyCounts', invalid_fields: 'invalidFields', username_taken: 'usernameTaken',
+    wrong_current_password: 'wrongCurrentPassword', password_mismatch: 'passwordMismatch',
+    same_password: 'samePassword',
   };
   return t(map[data?.error] || 'serverError');
 }
@@ -395,6 +411,7 @@ function shell(content, { greet = false } = {}) {
         ${isManager ? `
           <button class="item" onclick="go('users')"><span class="dot" style="background:#455a64"></span>${t('users')}</button>
           <button class="item" onclick="go('location')"><span class="dot" style="background:#c62828"></span>${t('location')}</button>` : ''}
+        <button class="item" onclick="go('change-password')"><span class="dot" style="background:#00897b"></span>${t('changePassword')}</button>
         <button class="item" onclick="toggleLang()"><span class="dot" style="background:#f5b800"></span>${state.lang === 'ar' ? 'English' : 'العربية'}</button>
         <button class="item" onclick="confirmLogout()"><span class="dot" style="background:#d64545"></span>${t('logout')}</button>
       </div>
@@ -1058,6 +1075,44 @@ window.saveLocationManual = () => {
 };
 window.clearLocation = () => postLocation({ clear: true });
 
+// ---------------- change own password (any role) ----------------
+function showChangePassword() {
+  state.screen = 'change-password';
+  shell(`
+    ${backRow(t('changePassword'))}
+    <div class="card">
+      <div class="muted">${t('changePasswordHint')}</div>
+      <div id="form-err"></div>
+      ${pwField('cp-current', t('currentPassword'))}
+      ${pwField('cp-new', t('newPassword6'))}
+      ${pwField('cp-confirm', t('confirmPassword'))}
+      <button class="btn" id="cp-btn" onclick="doChangePassword()">${t('changePasswordBtn')}</button>
+      <div id="cp-done"></div>
+    </div>`);
+}
+window.doChangePassword = async () => {
+  const currentPin = enDigits($('#cp-current').value.trim());
+  const newPin = enDigits($('#cp-new').value.trim());
+  const confirmPin = enDigits($('#cp-confirm').value.trim());
+  const showErr = (msg) => { $('#form-err').innerHTML = `<div class="err">${msg}</div>`; };
+  if (!/^\d{6}$/.test(currentPin) || !/^\d{6}$/.test(newPin) || !/^\d{6}$/.test(confirmPin)) {
+    return showErr(t('invalidFields'));
+  }
+  if (newPin !== confirmPin) return showErr(t('passwordMismatch'));
+  if (newPin === currentPin) return showErr(t('samePassword'));
+  const btn = $('#cp-btn');
+  btn.disabled = true;
+  const { status, data } = await api('/change-password', {
+    method: 'POST', body: { currentPin, newPin, confirmPin },
+  });
+  btn.disabled = false;
+  if (status !== 200) return showErr(errText(data));
+  $('#form-err').innerHTML = '';
+  $('#cp-current').value = ''; $('#cp-new').value = ''; $('#cp-confirm').value = '';
+  $('#cp-done').innerHTML = `<div class="ok">${t('passwordChanged')}</div>`;
+  toast(t('passwordChanged'));
+};
+
 // ---------------- router / boot ----------------
 function render(screen = state.screen) {
   if (!state.user) {
@@ -1073,6 +1128,7 @@ function render(screen = state.screen) {
     case 'reports': return showReports();
     case 'dashboard': return showDashboard();
     case 'users': return showUsers();
+    case 'change-password': return showChangePassword();
     case 'location': return showLocation();
     default: return showHome();
   }

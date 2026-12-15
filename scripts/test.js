@@ -56,7 +56,53 @@ async function call(method, p, body, token) {
 
     r = await call('POST', '/api/login', { username: 'ahmed', pin: '123456', shift: 'morning' });
     check('manager login (exempt from shift/location)', r.status === 200 && !!r.data.token);
-    const token = r.data.token;
+    let token = r.data.token;
+
+    // ----- self-service password change -----
+    r = await call('POST', '/api/change-password', { currentPin: '000000', newPin: '654321', confirmPin: '654321' }, token);
+    check('change-password: wrong current rejected (400, no logout)', r.status === 400 && r.data.error === 'wrong_current_password', JSON.stringify(r.data));
+    r = await call('POST', '/api/change-password', { currentPin: '123456', newPin: '654321', confirmPin: '654322' }, token);
+    check('change-password: mismatch rejected', r.status === 400 && r.data.error === 'password_mismatch');
+    r = await call('POST', '/api/change-password', { currentPin: '123456', newPin: '123456', confirmPin: '123456' }, token);
+    check('change-password: same password rejected', r.status === 400 && r.data.error === 'same_password');
+    r = await call('POST', '/api/change-password', { currentPin: '123456', newPin: '12345', confirmPin: '12345' }, token);
+    check('change-password: non-6-digit rejected', r.status === 400 && r.data.error === 'invalid_fields');
+    r = await call('POST', '/api/change-password', { currentPin: '123456', newPin: '654321', confirmPin: '654321' });
+    check('change-password: unauthenticated rejected', r.status === 401);
+    r = await call('POST', '/api/change-password', { currentPin: '123456', newPin: '654321', confirmPin: '654321' }, token);
+    check('change-password: manager changes own password', r.status === 200 && r.data.ok === true);
+    r = await call('GET', '/api/me', null, mgr);
+    check('change-password: other sessions revoked', r.status === 401);
+    r = await call('GET', '/api/me', null, token);
+    check('change-password: current session kept', r.status === 200);
+    r = await call('POST', '/api/login', { username: 'ahmed', pin: '123456' });
+    check('change-password: old password no longer works', r.status === 401);
+    r = await call('POST', '/api/login', { username: 'ahmed', pin: '654321', shift: 'morning' });
+    check('change-password: new password works', r.status === 200 && !!r.data.token);
+    const token2 = r.data.token;
+    r = await call('POST', '/api/change-password', { currentPin: '654321', newPin: '123456', confirmPin: '123456' }, token2);
+    check('change-password: changed back', r.status === 200);
+    // changing back revoked the original session; log in fresh for the rest
+    r = await call('POST', '/api/login', { username: 'ahmed', pin: '123456', shift: 'morning' });
+    check('manager re-login after password round-trip', r.status === 200);
+    token = r.data.token;
+
+    const health0 = (await call('GET', '/api/health')).data;
+    if (health0.openShifts.length) {
+      r = await call('POST', '/api/login', { username: 'emp1', pin: '111111', shift: health0.openShifts[0] });
+      check('employee login (before location set)', r.status === 200, JSON.stringify(r.data));
+      const empToken = r.data.token;
+      r = await call('POST', '/api/change-password', { currentPin: '111111', newPin: '222222', confirmPin: '222222' }, empToken);
+      check('change-password: employee changes own password', r.status === 200);
+      r = await call('POST', '/api/login', { username: 'emp1', pin: '111111', shift: health0.openShifts[0] });
+      check('change-password: employee old password rejected', r.status === 401);
+      r = await call('POST', '/api/login', { username: 'emp1', pin: '222222', shift: health0.openShifts[0] });
+      check('change-password: employee new password works', r.status === 200);
+      r = await call('POST', '/api/change-password', { currentPin: '222222', newPin: '111111', confirmPin: '111111' }, r.data.token);
+      check('change-password: employee changed back', r.status === 200);
+    } else {
+      console.log('SKIP  employee change-password checks — no shift open at test time');
+    }
 
     r = await call('POST', '/api/movements', { type: 'receipt', area: 'وسط البلد', batteries: { N: 12, S: 0, Y: 0, C: 0 }, devices: { n: 0, s: 4, y: 0, c: 0 } }, token);
     check('create receipt movement', r.status === 201, JSON.stringify(r.data.movement?.batteries));
