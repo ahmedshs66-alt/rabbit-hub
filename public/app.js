@@ -56,6 +56,8 @@ const I18N = {
     type: 'النوع', state: 'الحالة', count: 'العدد', grandTotal: 'الإجمالي العام',
     byArea: 'حسب المنطقة', receipt: 'استلام', delivery: 'تسليم', operations: 'عمليات',
     addUser: 'إضافة مستخدم', role: 'الصلاحية', edit: 'تعديل', del: 'مسح',
+    editMovement: 'تعديل الحركة', movementUpdated: 'اتعدلت الحركة ✓',
+    notOwner: 'تقدر تعدل الحركات اللي سجلتها بس', edited: 'اتعدلت',
     newPassword: 'كلمة مرور جديدة (اختياري)', saveChanges: 'حفظ التعديلات',
     usersHint: 'الاسم الحقيقي هو اللي يظهر كمسؤول واللي فتح الشفت. تقدر تضيف مستخدمين من غير حد.',
     locationHint: 'الموظفين يدخلوا من محيط المخزن بس، والمدير يدخل من أي مكان.',
@@ -130,6 +132,8 @@ const I18N = {
     type: 'Type', state: 'State', count: 'Count', grandTotal: 'Grand total',
     byArea: 'By area', receipt: 'Receipt', delivery: 'Delivery', operations: 'Operations',
     addUser: 'Add user', role: 'Role', edit: 'Edit', del: 'Delete',
+    editMovement: 'Edit movement', movementUpdated: 'Movement updated ✓',
+    notOwner: 'You can only edit movements you recorded', edited: 'Edited',
     newPassword: 'New password (optional)', saveChanges: 'Save changes',
     usersHint: 'The real name shows as responsible / who opened the shift. Unlimited users.',
     locationHint: 'Employees sign in only near the warehouse; the manager from anywhere.',
@@ -201,7 +205,7 @@ function errText(data) {
     location_required: 'locationRequired', outside_warehouse: 'outsideWarehouse',
     empty_counts: 'emptyCounts', invalid_fields: 'invalidFields', username_taken: 'usernameTaken',
     wrong_current_password: 'wrongCurrentPassword', password_mismatch: 'passwordMismatch',
-    same_password: 'samePassword',
+    same_password: 'samePassword', not_owner: 'notOwner',
   };
   return t(map[data?.error] || 'serverError');
 }
@@ -441,8 +445,8 @@ window.confirmEndShift = async () => {
 };
 window.go = (screen) => { closeDrawer(); render(screen); };
 
-function backRow(title) {
-  return `<div class="back-row"><h2>${title}</h2><button class="back-btn" onclick="go('home')">${t('back')} ${state.lang === 'ar' ? '→' : '←'}</button></div>`;
+function backRow(title, target = 'home') {
+  return `<div class="back-row"><h2>${title}</h2><button class="back-btn" onclick="go('${target}')">${t('back')} ${state.lang === 'ar' ? '→' : '←'}</button></div>`;
 }
 
 async function showHome() {
@@ -536,26 +540,32 @@ async function copyText(text) {
 }
 window.copyText = copyText;
 
-function showMovement(type) {
+function showMovement(type, existing = null) {
   state.screen = type;
   const sec = SECTIONS.find((s) => s.key === type);
+  const editId = existing?.id || '';
   shell(`
-    ${backRow(t(sec.title))}
+    ${backRow(existing ? t('editMovement') + ' — ' + t(sec.title) : t(sec.title), existing ? 'log' : 'home')}
     <div class="card">
       <div id="form-err"></div>
       ${type !== 'maintenance' ? `<div class="field"><label>${t('area')}</label>
-        <div class="select-box"><select id="mv-area">${AREAS.map((a) => `<option>${a}</option>`).join('')}</select></div></div>` : ''}
+        <div class="select-box"><select id="mv-area">${AREAS.map((a) => `<option${existing?.area === a ? ' selected' : ''}>${a}</option>`).join('')}</select></div></div>` : ''}
       <h3>${t('batteries')}</h3>
-      ${stepperRows('mv-b', BATT)}
+      ${stepperRows('mv-b', BATT, existing?.batteries)}
       <h3 style="margin-top:16px">${t('devices')}</h3>
-      ${stepperRows('mv-d', DEV)}
+      ${stepperRows('mv-d', DEV, existing?.devices)}
       <div class="total-bar"><span>${t('total')}</span><b id="grand-total" data-parts="mv-b:${BATT.join(',')};mv-d:${DEV.join(',')}">0</b></div>
-      <div class="field"><label>${t('notes')}</label><input id="mv-notes"></div>
-      <button class="btn" id="mv-save" onclick="saveMovement('${type}',false)">${t('save')}</button>
+      <div class="field"><label>${t('notes')}</label><input id="mv-notes" value="${esc(existing?.notes || '')}"></div>
+      <button class="btn" id="mv-save" onclick="saveMovement('${type}',false,'${editId}')">${existing ? t('saveChanges') : t('save')}</button>
       <div id="mv-done"></div>
     </div>`);
+  updateTotals();
 }
-window.saveMovement = async (type, force) => {
+window.editMovement = (id) => {
+  const item = (window._logItems || []).find((i) => i.id === id);
+  if (item) showMovement(item.kind, item);
+};
+window.saveMovement = async (type, force, editId = '') => {
   const body = {
     type, force,
     area: $('#mv-area')?.value,
@@ -563,21 +573,24 @@ window.saveMovement = async (type, force) => {
     devices: readCounts('mv-d', DEV),
     notes: $('#mv-notes').value.trim(),
   };
-  const { status, data } = await api('/movements', { method: 'POST', body });
+  const { status, data } = editId
+    ? await api('/movements/' + editId, { method: 'PUT', body })
+    : await api('/movements', { method: 'POST', body });
   if (status === 409 && data.error === 'duplicate') {
     $('#form-err').innerHTML = `<div class="err">${t('duplicateWarn')} ${esc(data.duplicateOf.by)} (${fmtDateTime(data.duplicateOf.at).time}). ${t('duplicateQ')}
-      <div class="btn-row"><button class="btn" onclick="saveMovement('${type}',true)">${t('yesSave')}</button>
+      <div class="btn-row"><button class="btn" onclick="saveMovement('${type}',true,'${editId}')">${t('yesSave')}</button>
       <button class="btn secondary" onclick="document.getElementById('form-err').innerHTML=''">${t('cancel')}</button></div></div>`;
     return;
   }
-  if (status !== 201) { $('#form-err').innerHTML = `<div class="err">${errText(data)}</div>`; return; }
+  if (status !== (editId ? 200 : 201)) { $('#form-err').innerHTML = `<div class="err">${errText(data)}</div>`; return; }
   $('#form-err').innerHTML = '';
   const msg = movementMessage(type, body.batteries, body.devices);
   const mvId = data.movement.id;
   $('#mv-done').innerHTML = `
-    <div class="ok">${t('saved')}</div>
+    <div class="ok">${editId ? t('movementUpdated') : t('saved')}</div>
     <button class="btn whatsapp" onclick="notifyWhatsapp('${mvId}', this)">✓ ${t('notifyWhatsapp')}</button>
-    <button class="btn secondary" onclick="copyText(window._lastMsg)">${t('copyMsg')}</button>`;
+    <button class="btn secondary" onclick="copyText(window._lastMsg)">${t('copyMsg')}</button>
+    ${editId ? `<button class="btn secondary" onclick="go('log')">${t('log')}</button>` : ''}`;
   window._lastMsg = msg;
   $('#mv-done').scrollIntoView({ behavior: 'smooth' });
 };
@@ -733,6 +746,7 @@ async function showLog() {
   shell(`${backRow(t('log'))}<div class="card muted">…</div>`);
   const { data } = await api('/log');
   const items = data.items || [];
+  window._logItems = items;
   shell(`
     ${backRow(t('log'))}
     ${items.length ? `<div class="timeline">${items.map((i) => {
@@ -753,8 +767,12 @@ async function showLog() {
           <span class="kind" style="background:${st.color}22;color:${st.color}">${st.label()}</span>
           ${i.area ? `<b class="area">${esc(i.area)}</b>` : ''}
           <div class="detail">${detail}</div>
-          <div class="meta"><span>${t('responsible')}: ${esc(i.byName)}</span>
+          ${i.notes ? `<div class="muted">${esc(i.notes)}</div>` : ''}
+          <div class="meta"><span>${t('responsible')}: ${esc(i.byName)}${i.editedAt ? ' · ' + t('edited') : ''}</span>
           <span class="when">${w.date} · ${w.time}</span></div>
+          ${['receipt', 'delivery', 'maintenance'].includes(i.kind) &&
+            (i.byId === state.user.id || state.user.role === 'manager')
+            ? `<div style="margin-top:8px"><button class="small-btn" onclick="editMovement('${i.id}')">✎ ${t('edit')}</button></div>` : ''}
         </div></div>`;
     }).join('')}</div>` : `<div class="card muted">${t('noData')}</div>`}`);
 }

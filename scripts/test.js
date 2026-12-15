@@ -112,6 +112,8 @@ async function call(method, p, body, token) {
 
     r = await call('POST', '/api/movements', { type: 'delivery', area: 'المعادي / زهراء', batteries: { N: 5, S: 2 }, devices: {} }, token);
     check('create delivery movement', r.status === 201);
+    const deliveryId = r.data.movement.id;
+    const deliveryCreatedAt = r.data.movement.createdAt;
 
     r = await call('POST', '/api/movements', { type: 'maintenance', batteries: {}, devices: { n: 3 } }, token);
     check('create maintenance receipt', r.status === 201);
@@ -135,6 +137,44 @@ async function call(method, p, body, token) {
 
     r = await call('GET', '/api/log', null, token);
     check('timeline log items', r.data.items.length === 5, `items=${r.data.items.length}`);
+    check('log movement carries byId+notes for edit UI',
+      r.data.items.some((i) => i.id === deliveryId && !!i.byId && i.notes === ''));
+
+    // ----- edit movement -----
+    r = await call('PUT', `/api/movements/${deliveryId}`,
+      { area: 'وسط البلد', batteries: { N: 3, S: 2 }, devices: { s: 1 }, notes: 'تصحيح' }, token);
+    check('edit delivery counts/area/notes', r.status === 200 &&
+      r.data.movement.batteries.N === 3 && r.data.movement.devices.s === 1 &&
+      r.data.movement.area === 'وسط البلد' && r.data.movement.notes === 'تصحيح' &&
+      r.data.movement.createdAt === deliveryCreatedAt && !!r.data.movement.editedAt,
+      JSON.stringify(r.data.movement));
+    r = await call('GET', '/api/dashboard', null, token);
+    check('dashboard reflects edit (deliveries 7->6)', r.data.deliveries === 6 && r.data.net === 10, JSON.stringify(r.data));
+    r = await call('GET', `/api/report?from=${from}&to=${to}&type=both&movement=both`, null, token);
+    check('report reflects edit', r.data.summary.deliveryTotal === 6 && r.data.summary.deliveryBatteries.N === 3,
+      JSON.stringify(r.data.summary));
+    r = await call('PUT', `/api/movements/${deliveryId}`, { area: 'وسط البلد', batteries: {}, devices: {} }, token);
+    check('edit to empty counts rejected', r.status === 400 && r.data.error === 'empty_counts');
+    r = await call('PUT', '/api/movements/nope123', { area: 'وسط البلد', batteries: { N: 1 }, devices: {} }, token);
+    check('edit missing movement 404', r.status === 404);
+    r = await call('PUT', `/api/movements/${deliveryId}`, { area: 'وسط البلد', batteries: { N: 1 }, devices: {} });
+    check('edit unauthenticated rejected', r.status === 401);
+
+    const health1 = (await call('GET', '/api/health')).data;
+    if (health1.openShifts.length) {
+      r = await call('POST', '/api/login', { username: 'emp1', pin: '111111', shift: health1.openShifts[0] });
+      const empTok = r.data.token;
+      r = await call('PUT', `/api/movements/${deliveryId}`, { area: 'المقطم', batteries: { N: 9 }, devices: {} }, empTok);
+      check('employee cannot edit another user movement', r.status === 403 && r.data.error === 'not_owner', JSON.stringify(r.data));
+      r = await call('POST', '/api/movements', { type: 'receipt', area: 'المقطم', batteries: { N: 1 }, devices: {} }, empTok);
+      const empMvId = r.data.movement.id;
+      r = await call('PUT', `/api/movements/${empMvId}`, { area: 'المقطم', batteries: { N: 2 }, devices: {} }, empTok);
+      check('employee edits own movement', r.status === 200 && r.data.movement.batteries.N === 2);
+      r = await call('PUT', `/api/movements/${empMvId}`, { area: 'المقطم', batteries: { N: 4 }, devices: {} }, token);
+      check('manager edits any movement', r.status === 200 && r.data.movement.batteries.N === 4);
+    } else {
+      console.log('SKIP  edit permission checks — no shift open at test time');
+    }
 
     r = await call('POST', '/api/settings/location', { lat: 30.050000, lng: 31.240000, radius: 200 }, token);
     check('manager sets warehouse location', r.status === 200 && r.data.radius === 200);
