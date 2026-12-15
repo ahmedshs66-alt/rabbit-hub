@@ -36,7 +36,7 @@ const I18N = {
     notifyWhatsapp: 'تبليغ واتساب', notifyGroup: 'تبليغ على جروب المخزن', copyMsg: 'نسخ الرسالة', copied: 'اتنسخت ✓',
     pasteInGroup: 'الرسالة اتنسخت، الزقها في الجروب وابعت',
     whatsappGroups: 'روابط جروبات الواتساب',
-    warehouseLocations: 'مواقع المخازن', openLocation: 'افتح اللوكيشن', directions: 'اتجاهات', shareLocation: 'مشاركة', locationCopied: 'اللوكيشن اتنسخ ✓',
+    warehouseLocations: 'مواقع المخازن', yes: 'أيوه', no: 'لأ', openLocation: 'افتح اللوكيشن', directions: 'اتجاهات', shareLocation: 'مشاركة', locationCopied: 'اللوكيشن اتنسخ ✓',
     whatsappGroupsHint: 'حط لينك جروب كل منطقة، ولما حد يدوس تبليغ الرسالة هتتنسخ ويفتح جروب المخزن على طول عشان يلزقها ويبعت. لينك الجروب من واتساب: افتح الجروب، دوس على اسمه، دعوة عبر رابط، نسخ الرابط.',
     whatsappSelfTestHint: 'للتجربة على نفسك الأول: حط wa.me/رقمك (بكود الدولة من غير +) بدل لينك الجروب، والرسالة هتوصلك انت.',
     groupLinkPlaceholder: 'https://chat.whatsapp.com/… أو wa.me/2010…',
@@ -139,7 +139,7 @@ const I18N = {
     save: 'Save', saved: 'Saved ✓', total: 'Total', newMovement: 'Record a new movement', newHandover: 'New handover',
     notifyWhatsapp: 'Notify on WhatsApp', notifyGroup: 'Notify warehouse group', copyMsg: 'Copy message', copied: 'Copied ✓',
     pasteInGroup: 'Message copied — paste it in the group and send',
-    whatsappGroups: 'WhatsApp group links', warehouseLocations: 'Warehouse locations', openLocation: 'Open location', directions: 'Directions', shareLocation: 'Share', locationCopied: 'Location copied ✓',
+    whatsappGroups: 'WhatsApp group links', warehouseLocations: 'Warehouse locations', yes: 'Yes', no: 'No', openLocation: 'Open location', directions: 'Directions', shareLocation: 'Share', locationCopied: 'Location copied ✓',
     whatsappGroupsHint: 'Paste each area group link. On Notify, the message is copied and that warehouse group opens so it can be pasted and sent. Get the link in WhatsApp: open the group, tap its name, Invite via link, Copy link.',
     whatsappSelfTestHint: 'To test on yourself first: put wa.me/your-number (country code, no +) instead of a group link and the message comes to you.',
     groupLinkPlaceholder: 'https://chat.whatsapp.com/… or wa.me/2010…',
@@ -490,7 +490,7 @@ function shell(content, { greet = false } = {}) {
       <div class="top-row">
         <button class="icon-btn" onclick="openDrawer()" aria-label="menu">☰</button>
         <div class="top-title"><b>Rabbit Hub</b><span>${t('mainWarehouse')}</span></div>
-        <button class="icon-btn" onclick="confirmLogout()" aria-label="logout">⎋</button>
+        <button class="icon-btn" onclick="confirmLogout()" aria-label="logout"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg></button>
       </div>
       ${greet ? `<div class="greet">
         <div class="who"><b>${t('hello')}، ${esc(state.user.name)}</b>
@@ -530,13 +530,32 @@ function shell(content, { greet = false } = {}) {
 }
 window.openDrawer = () => { $('#drawer').classList.add('open'); $('#drawer-back').classList.add('open'); };
 window.closeDrawer = () => { $('#drawer')?.classList.remove('open'); $('#drawer-back')?.classList.remove('open'); };
+
+// In-app confirmation dialog (no browser popup with site name).
+function askConfirm(msg) {
+  return new Promise((resolve) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'confirm-back';
+    wrap.innerHTML = `<div class="confirm-box" role="dialog" aria-modal="true">
+      <div class="confirm-msg">${esc(msg)}</div>
+      <div class="confirm-actions">
+        <button class="small-btn confirm-yes">${t('yes')}</button>
+        <button class="small-btn confirm-no">${t('no')}</button>
+      </div></div>`;
+    document.body.appendChild(wrap);
+    const done = (v) => { wrap.remove(); resolve(v); };
+    wrap.querySelector('.confirm-yes').onclick = () => done(true);
+    wrap.querySelector('.confirm-no').onclick = () => done(false);
+    wrap.onclick = (e) => { if (e.target === wrap) done(false); };
+  });
+}
 window.confirmLogout = async () => {
-  if (!confirm(t('logoutQ'))) return;
+  if (!(await askConfirm(t('logoutQ')))) return;
   await api('/logout', { method: 'POST' });
   logoutLocal(); showSplash();
 };
 window.confirmEndShift = async () => {
-  if (!confirm(t('endShiftQ'))) return;
+  if (!(await askConfirm(t('endShiftQ')))) return;
   await api('/end-shift', { method: 'POST' });
   logoutLocal(); showSplash();
 };
@@ -839,7 +858,7 @@ window.editInventory = (id) => {
   if (item) showInventory(item);
 };
 window.deleteInventory = async (id, btn) => {
-  if (!confirm(t('confirmDeleteInventory'))) return;
+  if (!(await askConfirm(t('confirmDeleteInventory')))) return;
   if (btn) btn.disabled = true;
   const { status, data } = await api('/inventory/' + id, { method: 'DELETE' });
   if (status !== 200) {
@@ -1053,7 +1072,7 @@ window.editHandover = (id) => {
   if (item) showHandover(item);
 };
 window.deleteHandover = async (id, btn) => {
-  if (!confirm(t('confirmDeleteHandover'))) return;
+  if (!(await askConfirm(t('confirmDeleteHandover')))) return;
   if (btn) btn.disabled = true;
   const { status, data } = await api('/handovers/' + id, { method: 'DELETE' });
   if (status !== 200) {
@@ -1155,7 +1174,7 @@ async function showLog() {
 }
 
 window.deleteMovement = async (id, btn) => {
-  if (!confirm(t('confirmDeleteMovement'))) return;
+  if (!(await askConfirm(t('confirmDeleteMovement')))) return;
   if (btn) btn.disabled = true;
   const { status, data } = await api('/movements/' + id, { method: 'DELETE' });
   if (status !== 200) {
@@ -1500,7 +1519,7 @@ window.saveUser = async () => {
   showUsers();
 };
 window.deleteUser = async (id) => {
-  if (!confirm(t('confirmDelete'))) return;
+  if (!(await askConfirm(t('confirmDelete')))) return;
   const { status, data } = await api('/users/' + id, { method: 'DELETE' });
   if (status !== 200) { toast(errText(data)); return; }
   showUsers();
@@ -1642,7 +1661,7 @@ window.doChangePassword = async () => {
 const WAREHOUSE_LOCATIONS = [
   { name: 'المخزن الرئيسي', en: 'Main Warehouse', url: 'https://maps.google.com/?q=30.037441,31.354441', dest: '30.037441,31.354441' },
   { name: 'مخزن وسط البلد', en: 'Downtown Warehouse', url: 'https://maps.google.com/?q=30.054332,31.212895', dest: '30.054332,31.212895' },
-  { name: 'مخزن المعادي / زهراء', en: 'Maadi / Zahraa Warehouse', url: 'https://maps.app.goo.gl/kvKejCZ4QyKB1SHp6?g_st=aw', dest: 'https://maps.app.goo.gl/kvKejCZ4QyKB1SHp6' },
+  { name: 'مخزن المعادي / زهراء', en: 'Maadi / Zahraa Warehouse', url: 'https://maps.app.goo.gl/kvKejCZ4QyKB1SHp6?g_st=aw', dest: '29.9623001,31.3022413' },
   { name: 'مخزن مصر الجديدة', en: 'Masr El Gedida Warehouse', url: 'https://maps.google.com/?q=30.093859,31.310318', dest: '30.093859,31.310318' },
   { name: 'مخزن المقطم', en: 'Mokattam Warehouse', url: 'https://maps.google.com/?q=30.003353,31.287485', dest: '30.003353,31.287485' },
 ];
