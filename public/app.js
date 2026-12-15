@@ -41,8 +41,16 @@ const I18N = {
     manualEntry: 'إدخال يدوي', fromInventory: 'من آخر جرد بطاريات',
     noInventoryYet: 'مفيش جرد سابق، ادخل الأرقام يدوي',
     maintDevices: 'أجهزة صيانة', distDevices: 'أجهزة توزيع',
-    handoverSave: 'تسليم الشفت وتبليغ واتساب', handoverLog: 'سجل التسليم والتسلم',
-    accept: 'قبول الاستلام', accepted: 'تم الاستلام ✓',
+    handoverSave: 'إرسال التسليم للمستلم', handoverLog: 'سجل التسليم والتسلم',
+    accept: 'قبول', accepted: 'تم التسليم ✓', reject: 'رفض', rejected: 'مرفوض',
+    pendingAccept: 'بانتظار قبول المستلم',
+    handoverPendingMsg: 'اتسجل التسليم وبانتظار قبول المستلم — التسليم ما يتمش إلا لما المستلم يدوس قبول',
+    pendingForYou: 'في تسليم شفت بانتظار قبولك',
+    rejectNoteQ: 'سبب الرفض (اختياري)',
+    receiverRequired: 'لازم تختار المستلم',
+    receiverSameAsGiver: 'المستلم ما ينفعش يكون انت',
+    notReceiver: 'المستلم بس هو اللي يقدر يقبل أو يرفض',
+    handoverNotPending: 'التسليم ده اتحسم خلاص',
     reportType: 'نوع التقرير', movement: 'الحركة', period: 'الفترة', item: 'الصنف',
     itemBatteries: 'بطاريات', itemDevices: 'أجهزة',
     typeBoth: 'أجهزة + بطاريات', typeBatteries: 'بطاريات فقط', typeDevices: 'أجهزة فقط',
@@ -121,8 +129,16 @@ const I18N = {
     manualEntry: 'Manual entry', fromInventory: 'From latest inventory',
     noInventoryYet: 'No previous inventory, enter numbers manually',
     maintDevices: 'Maintenance devices', distDevices: 'Distribution devices',
-    handoverSave: 'Hand over & notify WhatsApp', handoverLog: 'Handover log',
-    accept: 'Accept receipt', accepted: 'Received ✓',
+    handoverSave: 'Send handover to receiver', handoverLog: 'Handover log',
+    accept: 'Accept', accepted: 'Handover complete ✓', reject: 'Reject', rejected: 'Rejected',
+    pendingAccept: 'Waiting for receiver to accept',
+    handoverPendingMsg: 'Handover recorded and waiting for the receiver — it is not complete until the receiver presses Accept',
+    pendingForYou: 'A shift handover is waiting for your acceptance',
+    rejectNoteQ: 'Rejection reason (optional)',
+    receiverRequired: 'Choose the receiver',
+    receiverSameAsGiver: 'The receiver cannot be you',
+    notReceiver: 'Only the receiver can accept or reject',
+    handoverNotPending: 'This handover was already decided',
     reportType: 'Report type', movement: 'Movement', period: 'Period', item: 'Item',
     itemBatteries: 'Batteries', itemDevices: 'Devices',
     typeBoth: 'Devices + batteries', typeBatteries: 'Batteries only', typeDevices: 'Devices only',
@@ -227,6 +243,8 @@ function errText(data) {
     empty_counts: 'emptyCounts', invalid_fields: 'invalidFields', username_taken: 'usernameTaken',
     wrong_current_password: 'wrongCurrentPassword', password_mismatch: 'passwordMismatch',
     same_password: 'samePassword', not_owner: 'notOwner', idempotency_conflict: 'idempotencyConflict',
+    receiver_required: 'receiverRequired', receiver_same_as_giver: 'receiverSameAsGiver',
+    not_receiver: 'notReceiver', handover_not_pending: 'handoverNotPending',
   };
   return t(map[data?.error] || 'serverError');
 }
@@ -473,9 +491,14 @@ function backRow(title, target = 'home') {
 async function showHome() {
   state.screen = 'home';
   shell('<div class="card muted">…</div>', { greet: true });
-  const { data } = await api('/dashboard');
+  const [{ data }, hoRes] = await Promise.all([api('/dashboard'), api('/handovers')]);
   const d = data.ok ? data : { receipts: 0, deliveries: 0, maintenance: 0, operations: 0 };
+  const pendingForMe = (hoRes.data.handovers || []).filter((h) => handoverStatusOf(h) === 'pending' && isHandoverReceiver(h));
   shell(`
+    ${pendingForMe.length ? `<button class="card" style="width:100%;text-align:start;border:2px solid #f0b429;cursor:pointer" onclick="go('handover')">
+      <b>⏳ ${t('pendingForYou')} (${fmtNum(pendingForMe.length)})</b>
+      <div class="muted">${pendingForMe.map((h) => esc(h.giverName)).join(' · ')}</div>
+    </button>` : ''}
     <div class="card shift-card">
       <div class="st">
         <span class="status-on">● ${t('active')}</span>
@@ -701,6 +724,24 @@ window.saveInventory = async () => {
 };
 
 // ---------------- handover ----------------
+// Lifecycle: pending (بانتظار قبول المستلم) -> accepted | rejected.
+// Not complete until the receiving employee presses قبول.
+const handoverStatusOf = (h) => h.status || (h.accepted ? 'accepted' : 'pending');
+const isHandoverReceiver = (h) => h.receiverId ? h.receiverId === state.user.id : h.receiverName === state.user.name;
+function handoverStatusChip(h) {
+  const st = handoverStatusOf(h);
+  if (st === 'accepted') {
+    const w = h.acceptedAt ? fmtDateTime(h.acceptedAt) : null;
+    return `<span class="chip">${t('accepted')}</span><span>${esc(h.acceptedBy || h.receiverName || '')}${w ? ' — ' + w.date + ' ' + w.time : ''}</span>`;
+  }
+  if (st === 'rejected') {
+    const w = h.rejectedAt ? fmtDateTime(h.rejectedAt) : null;
+    return `<span class="chip rejected">${t('rejected')}</span><span>${esc(h.rejectedBy || h.receiverName || '')}${w ? ' — ' + w.date + ' ' + w.time : ''}${h.rejectNote ? ' · ' + esc(h.rejectNote) : ''}</span>`;
+  }
+  return `<span class="chip pending">⏳ ${t('pendingAccept')}</span>`;
+}
+const handoverCountsLine = (h) =>
+  `${t('batteries')} ${fmtNum(h.batteryTotal)} · ${t('maintDevices')} ${fmtNum(h.maintDevices)} · ${t('distDevices')} ${fmtNum(h.distDevices)}`;
 let handoverSource = 'manual';
 let handoverIdemKey = newIdemKey();
 let savingHandover = false;
@@ -714,8 +755,25 @@ async function showHandover() {
   const users = usersRes.data.users || [];
   const latest = invRes.data.latest;
   window._latestInventory = latest;
+  const handovers = hoRes.data.handovers || [];
+  const pendingForMe = handovers.filter((h) => handoverStatusOf(h) === 'pending' && isHandoverReceiver(h));
   shell(`
     ${backRow(t('handover'))}
+    <div id="ho-announce"></div>
+    ${pendingForMe.length ? `<div class="card" style="border:2px solid #f0b429">
+      <h3>⏳ ${t('pendingForYou')}</h3>
+      ${pendingForMe.map((h) => {
+        const w = fmtDateTime(h.createdAt);
+        return `<div class="user-row"><div class="info">
+          <b>${esc(h.giverName)} ← ${esc(h.receiverName || '—')}</b>
+          <span>${handoverCountsLine(h)} — ${w.date} ${w.time}</span>
+          ${handoverStatusChip(h)}</div>
+          <div style="display:flex;gap:8px">
+            <button class="small-btn" onclick="acceptHandover('${h.id}', this)">✓ ${t('accept')}</button>
+            <button class="small-btn danger" onclick="rejectHandover('${h.id}', this)">✕ ${t('reject')}</button>
+          </div></div>`;
+      }).join('')}
+    </div>` : ''}
     <div class="card">
       <div id="form-err"></div>
       <div class="seg">
@@ -726,7 +784,7 @@ async function showHandover() {
       <div class="field"><label>${t('receiver')}</label>
         <div class="select-box"><select id="ho-receiver">
           <option value="">${t('chooseName')}</option>
-          ${users.filter((u) => u.id !== state.user.id).map((u) => `<option>${esc(u.name)}</option>`).join('')}
+          ${users.filter((u) => u.id !== state.user.id).map((u) => `<option value="${u.id}">${esc(u.name)}</option>`).join('')}
         </select></div></div>
       <h3>${t('batteries')} — ${t('charged')}</h3>
       ${stepperRows('ho-c', BATT)}
@@ -742,16 +800,28 @@ async function showHandover() {
     </div>
     <div class="card">
       <h3>${t('handoverLog')}</h3>
-      ${hoRes.data.handovers?.length ? hoRes.data.handovers.map((h) => {
+      ${handovers.length ? handovers.map((h) => {
         const w = fmtDateTime(h.createdAt);
+        const mine = handoverStatusOf(h) === 'pending' && isHandoverReceiver(h);
         return `<div class="user-row"><div class="info">
           <b>${esc(h.giverName)} ← ${esc(h.receiverName || '—')}</b>
-          <span>${t('batteries')} ${fmtNum(h.batteryTotal)} · ${t('maintDevices')} ${fmtNum(h.maintDevices)} · ${t('distDevices')} ${fmtNum(h.distDevices)} — ${w.date} ${w.time}</span></div>
-          ${h.accepted ? `<span class="chip">${t('accepted')}</span>`
-            : `<button class="small-btn" onclick="acceptHandover('${h.id}')">${t('accept')}</button>`}
+          <span>${handoverCountsLine(h)} — ${w.date} ${w.time}</span>
+          ${handoverStatusChip(h)}</div>
+          ${mine ? `<div style="display:flex;gap:8px">
+            <button class="small-btn" onclick="acceptHandover('${h.id}', this)">✓ ${t('accept')}</button>
+            <button class="small-btn danger" onclick="rejectHandover('${h.id}', this)">✕ ${t('reject')}</button>
+          </div>` : ''}
         </div>`;
       }).join('') : `<div class="muted">${t('noData')}</div>`}
     </div>`);
+  if (window._hoAnnounceMsg) {
+    window._lastMsg = window._hoAnnounceMsg;
+    window._hoAnnounceMsg = null;
+    $('#ho-announce').innerHTML = `
+      <div class="card"><div class="ok">${t('accepted')}</div>
+      <button class="btn whatsapp" onclick="window.open('https://wa.me/?text='+encodeURIComponent(window._lastMsg),'_blank')">✓ ${t('notifyWhatsapp')}</button>
+      <button class="btn secondary" onclick="copyText(window._lastMsg)">${t('copyMsg')}</button></div>`;
+  }
 }
 window.setHandoverSource = (src) => {
   handoverSource = src;
@@ -777,10 +847,14 @@ window.saveHandover = async () => {
       uncharged: readCounts('ho-u', BATT),
       maintDevices: parseInt(enDigits($('#ho-maint').value), 10) || 0,
       distDevices: parseInt(enDigits($('#ho-dist').value), 10) || 0,
-      receiverName: $('#ho-receiver').value,
+      receiverId: $('#ho-receiver').value,
       source: handoverSource,
       idempotencyKey: handoverIdemKey,
     };
+    if (!body.receiverId) {
+      $('#form-err').innerHTML = `<div class="err">${t('receiverRequired')}</div>`;
+      return;
+    }
     const { status, data } = await api('/handovers', { method: 'POST', body });
     if (status !== 201) {
       if (data.error === 'idempotency_conflict') handoverIdemKey = newIdemKey();
@@ -789,26 +863,42 @@ window.saveHandover = async () => {
     }
     handoverIdemKey = newIdemKey();
     const h = data.handover;
-    const lines = [t('handoverMsg'),
-      `${t('batteries')} ${t('charged')}: ${countsText(h.charged, BATT) || 0}`,
-      `${t('batteries')} ${t('uncharged')}: ${countsText(h.uncharged, BATT) || 0}`,
-      `${t('total')} ${t('batteries')}: ${h.batteryTotal}`,
-      `${t('maintDevices')}: ${h.maintDevices}`,
-      `${t('distDevices')}: ${h.distDevices}`];
-    window._lastMsg = lines.join('\n');
+    // Not complete yet: WhatsApp announce happens after the receiver accepts.
     $('#ho-done').innerHTML = `
-      <div class="ok">${t('saved')}</div>
-      <button class="btn whatsapp" onclick="window.open('https://wa.me/?text='+encodeURIComponent(window._lastMsg),'_blank')">✓ ${t('notifyWhatsapp')}</button>
-      <button class="btn secondary" onclick="copyText(window._lastMsg)">${t('copyMsg')}</button>`;
+      <div class="ok">⏳ ${t('handoverPendingMsg')} (${esc(h.receiverName || '')})</div>
+      <button class="btn secondary" onclick="showHandover()">${t('handoverLog')}</button>`;
     $('#ho-done').scrollIntoView({ behavior: 'smooth' });
   } finally {
     savingHandover = false;
     unlock();
   }
 };
-window.acceptHandover = async (id) => {
-  await api(`/handovers/${id}/accept`, { method: 'POST' });
+window.showHandover = showHandover;
+window.acceptHandover = async (id, btn) => {
+  if (btn) btn.disabled = true;
+  const { status, data } = await api(`/handovers/${id}/accept`, { method: 'POST' });
+  if (status !== 200) { toast(errText(data)); showHandover(); return; }
+  const h = data.handover;
+  // Announce on WhatsApp only now that the handover is accepted/complete.
+  window._hoAnnounceMsg = [t('handoverMsg') + ' — ' + t('accepted'),
+    `${t('giver')}: ${h.giverName}`,
+    `${t('receiver')}: ${h.acceptedBy || h.receiverName}`,
+    `${t('batteries')} ${t('charged')}: ${countsText(h.charged, BATT) || 0}`,
+    `${t('batteries')} ${t('uncharged')}: ${countsText(h.uncharged, BATT) || 0}`,
+    `${t('total')} ${t('batteries')}: ${h.batteryTotal}`,
+    `${t('maintDevices')}: ${h.maintDevices}`,
+    `${t('distDevices')}: ${h.distDevices}`].join('\n');
+  toast(t('accepted'));
   showHandover();
+};
+window.rejectHandover = async (id, btn) => {
+  const note = prompt(t('rejectNoteQ'));
+  if (note === null) return; // cancelled
+  if (btn) btn.disabled = true;
+  const { status, data } = await api(`/handovers/${id}/reject`, { method: 'POST', body: { note } });
+  if (status !== 200) { toast(errText(data)); }
+  else toast(t('rejected'));
+  if (state.screen === 'log') showLog(); else showHandover();
 };
 
 // ---------------- timeline log ----------------
@@ -845,9 +935,15 @@ async function showLog() {
           <span class="kind" style="background:${st.color}22;color:${st.color}">${st.label()}</span>
           ${i.area ? `<b class="area">${esc(i.area)}</b>` : ''}
           <div class="detail">${detail}</div>
+          ${i.kind === 'handover' ? `<div style="margin-top:6px">${handoverStatusChip(i)}</div>` : ''}
           ${i.notes ? `<div class="muted">${esc(i.notes)}</div>` : ''}
           <div class="meta"><span>${t('responsible')}: ${esc(i.byName)}${i.editedAt ? ' · ' + t('edited') : ''}</span>
           <span class="when">${w.date} · ${w.time}</span></div>
+          ${i.kind === 'handover' && handoverStatusOf(i) === 'pending' && isHandoverReceiver(i)
+            ? `<div style="margin-top:8px;display:flex;gap:8px">
+                <button class="small-btn" onclick="acceptHandover('${i.id}', this)">✓ ${t('accept')}</button>
+                <button class="small-btn danger" onclick="rejectHandover('${i.id}', this)">✕ ${t('reject')}</button>
+              </div>` : ''}
           ${['receipt', 'delivery', 'maintenance'].includes(i.kind) &&
             (i.byId === state.user.id || state.user.role === 'manager')
             ? `<div style="margin-top:8px;display:flex;gap:8px">

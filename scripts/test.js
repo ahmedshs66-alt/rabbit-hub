@@ -122,7 +122,9 @@ async function call(method, p, body, token) {
     check('save inventory total 117', r.status === 201 && r.data.inventory.total === 117);
 
     r = await call('POST', '/api/handovers', { charged: { S: 2, Y: 3, C: 12 }, uncharged: { N: 40, S: 45, Y: 11, C: 4 }, maintDevices: 8, distDevices: 12, receiverName: 'موظف تجريبي', source: 'inventory' }, token);
-    check('save handover', r.status === 201 && r.data.handover.batteryTotal === 117 && r.data.handover.deviceTotal === 20);
+    check('save handover pending acceptance', r.status === 201 && r.data.handover.batteryTotal === 117 &&
+      r.data.handover.deviceTotal === 20 && r.data.handover.status === 'pending' &&
+      r.data.handover.accepted === false && !!r.data.handover.receiverId, JSON.stringify(r.data.handover));
 
     r = await call('GET', '/api/dashboard', null, token);
     check('dashboard totals', r.data.receipts === 16 && r.data.deliveries === 7 && r.data.maintenance === 3 && r.data.operations === 3 && r.data.net === 9, JSON.stringify(r.data));
@@ -214,6 +216,73 @@ async function call(method, p, body, token) {
       r.data.handover.id === ho1.data.handover.id && r.data.deduped === true);
     r = await call('GET', '/api/handovers', null, token);
     check('handover key stored once', r.data.handovers.filter((h) => h.idempotencyKey === 'test-idem-handover-1').length === 1);
+
+    // ----- handover acceptance: only receiver قبول completes it -----
+    // Receiver/other are managers so login works at any test time (exempt).
+    r = await call('POST', '/api/users', { name: 'مستلم تجريبي', username: 'recv1', pin: '333333', role: 'manager' }, token);
+    const recvId = r.data.user.id;
+    r = await call('POST', '/api/users', { name: 'شخص آخر', username: 'other1', pin: '444444', role: 'manager' }, token);
+    check('create receiver + other users', r.status === 201 && !!recvId);
+    const recvTok = (await call('POST', '/api/login', { username: 'recv1', pin: '333333' })).data.token;
+    const otherTok = (await call('POST', '/api/login', { username: 'other1', pin: '444444' })).data.token;
+
+    r = await call('POST', '/api/handovers', { charged: { N: 1 }, uncharged: {}, maintDevices: 0, distDevices: 0 }, token);
+    check('handover without receiver rejected', r.status === 400 && r.data.error === 'receiver_required', JSON.stringify(r.data));
+
+    r = await call('POST', '/api/handovers', { charged: { N: 10 }, uncharged: { S: 5 }, maintDevices: 2, distDevices: 3, receiverId: recvId, source: 'manual' }, token);
+    check('handover created pending', r.status === 201 && r.data.handover.status === 'pending' &&
+      r.data.handover.accepted === false && r.data.handover.receiverName === 'مستلم تجريبي');
+    const hoAcceptId = r.data.handover.id;
+
+    r = await call('POST', `/api/handovers/${hoAcceptId}/accept`, {}, token);
+    check('giver cannot accept own handover', r.status === 403 && r.data.error === 'not_receiver', JSON.stringify(r.data));
+    r = await call('POST', `/api/handovers/${hoAcceptId}/accept`, {}, otherTok);
+    check('non-receiver cannot accept', r.status === 403 && r.data.error === 'not_receiver');
+    r = await call('POST', `/api/handovers/${hoAcceptId}/reject`, { note: 'x' }, otherTok);
+    check('non-receiver cannot reject', r.status === 403 && r.data.error === 'not_receiver');
+
+    r = await call('GET', '/api/log', null, token);
+    const logPending = r.data.items.find((i) => i.id === hoAcceptId);
+    check('log shows pending handover + receiver', !!logPending && logPending.kind === 'handover' &&
+      logPending.status === 'pending' && logPending.receiverName === 'مستلم تجريبي' && !logPending.acceptedAt,
+      JSON.stringify(logPending));
+
+    r = await call('POST', `/api/handovers/${hoAcceptId}/accept`, {}, recvTok);
+    check('receiver accepts -> complete', r.status === 200 && r.data.handover.status === 'accepted' &&
+      r.data.handover.accepted === true && r.data.handover.acceptedBy === 'مستلم تجريبي' && !!r.data.handover.acceptedAt,
+      JSON.stringify(r.data.handover));
+    r = await call('POST', `/api/handovers/${hoAcceptId}/accept`, {}, recvTok);
+    check('accept again conflicts', r.status === 409 && r.data.error === 'handover_not_pending' && r.data.status === 'accepted');
+    r = await call('POST', `/api/handovers/${hoAcceptId}/reject`, {}, recvTok);
+    check('reject after accept conflicts', r.status === 409 && r.data.error === 'handover_not_pending');
+
+    r = await call('GET', '/api/log', null, token);
+    const logAccepted = r.data.items.find((i) => i.id === hoAcceptId);
+    check('log shows accepted + receiver + time', !!logAccepted && logAccepted.status === 'accepted' &&
+      logAccepted.acceptedBy === 'مستلم تجريبي' && !!logAccepted.acceptedAt, JSON.stringify(logAccepted));
+
+    r = await call('POST', '/api/handovers', { charged: { N: 1 }, uncharged: {}, maintDevices: 0, distDevices: 1, receiverId: recvId, source: 'manual' }, token);
+    const hoRejectId = r.data.handover.id;
+    r = await call('POST', `/api/handovers/${hoRejectId}/reject`, { note: 'الأعداد مش مظبوطة' }, recvTok);
+    check('receiver rejects with note', r.status === 200 && r.data.handover.status === 'rejected' &&
+      r.data.handover.accepted === false && r.data.handover.rejectedBy === 'مستلم تجريبي' &&
+      !!r.data.handover.rejectedAt && r.data.handover.rejectNote === 'الأعداد مش مظبوطة',
+      JSON.stringify(r.data.handover));
+    r = await call('POST', `/api/handovers/${hoRejectId}/accept`, {}, recvTok);
+    check('accept after reject conflicts', r.status === 409 && r.data.error === 'handover_not_pending' && r.data.status === 'rejected');
+    r = await call('GET', '/api/log', null, token);
+    const logRejected = r.data.items.find((i) => i.id === hoRejectId);
+    check('log shows rejected + receiver + time + note', !!logRejected && logRejected.status === 'rejected' &&
+      logRejected.rejectedBy === 'مستلم تجريبي' && !!logRejected.rejectedAt &&
+      logRejected.rejectNote === 'الأعداد مش مظبوطة', JSON.stringify(logRejected));
+    r = await call('GET', '/api/handovers', null, token);
+    check('handover list carries statuses',
+      r.data.handovers.find((h) => h.id === hoAcceptId)?.status === 'accepted' &&
+      r.data.handovers.find((h) => h.id === hoRejectId)?.status === 'rejected');
+    const appJsHo = await (await fetch(BASE + '/app.js')).text();
+    check('handover acceptance UI present (pending/accept/reject + log chip)',
+      appJsHo.includes('pendingAccept') && appJsHo.includes('rejectHandover') &&
+      appJsHo.includes('handoverStatusChip') && appJsHo.includes('pendingForYou'));
 
     // ----- delete movement -----
     r = await call('POST', '/api/movements', { type: 'delivery', area: 'الرحاب', batteries: { Y: 1 }, devices: {} }, token);
