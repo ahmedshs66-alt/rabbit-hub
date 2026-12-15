@@ -70,6 +70,12 @@ const I18N = {
     notOwner: 'تقدر تعدل أو تحذف الحركات اللي سجلتها بس', edited: 'اتعدلت',
     saving: 'بيحفظ…', deleteMovement: 'حذف', movementDeleted: 'اتحذفت الحركة ✓',
     confirmDeleteMovement: 'تحذف الحركة دي من السجل؟',
+    editInventory: 'تعديل الجرد', inventoryUpdated: 'اتعدل الجرد ✓', inventoryDeleted: 'اتحذف الجرد ✓',
+    confirmDeleteInventory: 'تحذف سجل الجرد ده؟',
+    editHandover: 'تعديل تسليم الشفت', handoverUpdated: 'اتعدل التسليم ✓', handoverDeleted: 'اتحذف التسليم ✓',
+    confirmDeleteHandover: 'تحذف تسليم الشفت ده من السجل؟',
+    handoverResetPending: 'اتعدل التسليم ورجع بانتظار قبول المستلم من جديد',
+    notOwnerRecord: 'تقدر تعدل أو تحذف اللي سجلته انت بس',
     idempotencyConflict: 'دي اتحفظت خلاص، لو عايز تسجل واحدة جديدة دوس حفظ تاني',
     newPassword: 'كلمة مرور جديدة (اختياري)', saveChanges: 'حفظ التعديلات',
     usersHint: 'الاسم الحقيقي هو اللي يظهر كمسؤول واللي فتح الشفت. تقدر تضيف مستخدمين من غير حد.',
@@ -159,6 +165,12 @@ const I18N = {
     notOwner: 'You can only edit or delete movements you recorded', edited: 'Edited',
     saving: 'Saving…', deleteMovement: 'Delete', movementDeleted: 'Movement deleted ✓',
     confirmDeleteMovement: 'Delete this movement from the log?',
+    editInventory: 'Edit inventory', inventoryUpdated: 'Inventory updated ✓', inventoryDeleted: 'Inventory deleted ✓',
+    confirmDeleteInventory: 'Delete this inventory record?',
+    editHandover: 'Edit shift handover', handoverUpdated: 'Handover updated ✓', handoverDeleted: 'Handover deleted ✓',
+    confirmDeleteHandover: 'Delete this handover from the log?',
+    handoverResetPending: 'Handover edited and back to waiting for the receiver to accept again',
+    notOwnerRecord: 'You can only edit or delete records you created',
     idempotencyConflict: 'That was already saved; tap Save again to record a new one',
     newPassword: 'New password (optional)', saveChanges: 'Save changes',
     usersHint: 'The real name shows as responsible / who opened the shift. Unlimited users.',
@@ -263,7 +275,7 @@ function errText(data) {
     location_required: 'locationRequired', outside_warehouse: 'outsideWarehouse',
     empty_counts: 'emptyCounts', invalid_fields: 'invalidFields', username_taken: 'usernameTaken',
     wrong_current_password: 'wrongCurrentPassword', password_mismatch: 'passwordMismatch',
-    same_password: 'samePassword', not_owner: 'notOwner', idempotency_conflict: 'idempotencyConflict',
+    same_password: 'samePassword', not_owner: 'notOwnerRecord', idempotency_conflict: 'idempotencyConflict',
     receiver_required: 'receiverRequired', receiver_same_as_giver: 'receiverSameAsGiver',
     not_receiver: 'notReceiver', handover_not_pending: 'handoverNotPending',
   };
@@ -721,23 +733,28 @@ window.notifyWhatsapp = (id, btn) => {
 // ---------------- inventory ----------------
 let inventoryIdemKey = newIdemKey();
 let savingInventory = false;
-async function showInventory() {
+let inventorySaved = false; // one-shot, same as movements
+const canEditRecord = (ownerId) => ownerId === state.user.id || state.user.role === 'manager';
+async function showInventory(existing = null) {
   state.screen = 'inventory';
   inventoryIdemKey = newIdemKey();
   savingInventory = false;
-  shell(`${backRow(t('inventory'))}<div class="card muted">…</div>`);
+  inventorySaved = false;
+  shell(`${backRow(existing ? t('editInventory') : t('inventory'))}<div class="card muted">…</div>`);
   const { data } = await api('/inventory');
+  window._inventoryItems = data.inventory || [];
   const latest = data.latest;
+  const editId = existing?.id || '';
   shell(`
-    ${backRow(t('inventory'))}
+    ${backRow(existing ? t('editInventory') : t('inventory'))}
     <div class="card">
       <div id="form-err"></div>
       <h3>${t('charged')}</h3>
-      ${stepperRows('inv-c', BATT, latest?.charged)}
+      ${stepperRows('inv-c', BATT, existing ? existing.charged : latest?.charged)}
       <h3 style="margin-top:16px">${t('uncharged')}</h3>
-      ${stepperRows('inv-u', BATT, latest?.uncharged)}
-      <div class="total-bar"><span>${t('total')}</span><b id="grand-total" data-parts="inv-c:${BATT.join(',')};inv-u:${BATT.join(',')}">${fmtNum(latest?.total || 0)}</b></div>
-      <button class="btn" id="inv-save" onclick="saveInventory()">${t('saveInventory')}</button>
+      ${stepperRows('inv-u', BATT, existing ? existing.uncharged : latest?.uncharged)}
+      <div class="total-bar"><span>${t('total')}</span><b id="grand-total" data-parts="inv-c:${BATT.join(',')};inv-u:${BATT.join(',')}">${fmtNum(existing ? existing.total : (latest?.total || 0))}</b></div>
+      <button class="btn" id="inv-save" onclick="saveInventory('${editId}')">${existing ? t('saveChanges') : t('saveInventory')}</button>
       <div id="inv-done"></div>
     </div>
     <div class="card">
@@ -745,32 +762,57 @@ async function showInventory() {
       ${data.inventory?.length ? data.inventory.map((i) => {
         const w = fmtDateTime(i.createdAt);
         return `<div class="user-row"><div class="info"><b>${fmtNum(i.total)}</b>
-          <span>${t('charged')} ${fmtNum(sum(i.charged))} · ${t('uncharged')} ${fmtNum(sum(i.uncharged))} — ${esc(i.byName)}</span></div>
-          <div class="muted" dir="ltr">${w.date} ${w.time}</div></div>`;
+          <span>${t('charged')} ${fmtNum(sum(i.charged))} · ${t('uncharged')} ${fmtNum(sum(i.uncharged))} — ${esc(i.byName)}${i.editedAt ? ' · ' + t('edited') : ''}</span>
+          <span class="muted" dir="ltr">${w.date} ${w.time}</span></div>
+          ${canEditRecord(i.byId) ? `<div style="display:flex;gap:8px">
+            <button class="small-btn" onclick="editInventory('${i.id}')">✎ ${t('edit')}</button>
+            <button class="small-btn danger" onclick="deleteInventory('${i.id}', this)">🗑 ${t('deleteMovement')}</button>
+          </div>` : ''}</div>`;
       }).join('') : `<div class="muted">${t('noData')}</div>`}
     </div>`);
   updateTotals();
 }
-window.saveInventory = async () => {
-  if (savingInventory) return;
+window.showInventory = showInventory;
+window.editInventory = (id) => {
+  const item = (window._inventoryItems || []).find((i) => i.id === id) ||
+    (window._logItems || []).find((i) => i.id === id);
+  if (item) showInventory(item);
+};
+window.deleteInventory = async (id, btn) => {
+  if (!confirm(t('confirmDeleteInventory'))) return;
+  if (btn) btn.disabled = true;
+  const { status, data } = await api('/inventory/' + id, { method: 'DELETE' });
+  if (status !== 200) {
+    if (btn) btn.disabled = false;
+    toast(errText(data));
+    return;
+  }
+  toast(t('inventoryDeleted'));
+  if (state.screen === 'log') showLog(); else showInventory();
+};
+window.saveInventory = async (editId = '') => {
+  if (savingInventory || inventorySaved) return;
   savingInventory = true;
   const unlock = lockSaveBtn($('#inv-save'));
   let savedOk = false;
   try {
     const body = { charged: readCounts('inv-c', BATT), uncharged: readCounts('inv-u', BATT), idempotencyKey: inventoryIdemKey };
-    const { status, data } = await api('/inventory', { method: 'POST', body });
-    if (status !== 201) {
+    const { status, data } = editId
+      ? await api('/inventory/' + editId, { method: 'PUT', body })
+      : await api('/inventory', { method: 'POST', body });
+    if (status !== (editId ? 200 : 201)) {
       if (data.error === 'idempotency_conflict') inventoryIdemKey = newIdemKey();
       $('#form-err').innerHTML = `<div class="err">${errText(data)}</div>`;
       return;
     }
     savedOk = true; // key kept; screen reloads with a fresh form/key
+    inventorySaved = true;
     const btn = $('#inv-save');
     btn.style.background = '#1b8a3c';
     btn.textContent = '✓ ' + t('saved');
     btn.disabled = true; // stays locked until the screen reloads
-    toast(t('saved'));
-    setTimeout(showInventory, 900);
+    toast(editId ? t('inventoryUpdated') : t('saved'));
+    setTimeout(() => showInventory(), 900);
   } finally {
     if (!savedOk) unlock();
     savingInventory = false;
@@ -800,21 +842,24 @@ let handoverSource = 'manual';
 let handoverIdemKey = newIdemKey();
 let savingHandover = false;
 let handoverSaved = false; // one-shot, same as movements
-async function showHandover() {
+async function showHandover(existing = null) {
   state.screen = 'handover';
-  handoverSource = 'manual';
+  handoverSource = existing?.source || 'manual';
   handoverIdemKey = newIdemKey();
   savingHandover = false;
   handoverSaved = false;
-  shell(`${backRow(t('handover'))}<div class="card muted">…</div>`);
+  shell(`${backRow(existing ? t('editHandover') : t('handover'))}<div class="card muted">…</div>`);
   const [usersRes, invRes, hoRes] = await Promise.all([api('/users'), api('/inventory'), api('/handovers')]);
   const users = usersRes.data.users || [];
   const latest = invRes.data.latest;
   window._latestInventory = latest;
   const handovers = hoRes.data.handovers || [];
+  window._handoverItems = handovers;
+  const editId = existing?.id || '';
+  const giverId = existing?.giverId || state.user.id;
   const pendingForMe = handovers.filter((h) => handoverStatusOf(h) === 'pending' && isHandoverReceiver(h));
   shell(`
-    ${backRow(t('handover'))}
+    ${backRow(existing ? t('editHandover') : t('handover'))}
     <div id="ho-announce"></div>
     ${pendingForMe.length ? `<div class="card" style="border:2px solid #f0b429">
       <h3>⏳ ${t('pendingForYou')}</h3>
@@ -833,25 +878,26 @@ async function showHandover() {
     <div class="card">
       <div id="form-err"></div>
       <div class="seg">
-        <button id="ho-src-manual" class="on" onclick="setHandoverSource('manual')">${t('manualEntry')}</button>
-        <button id="ho-src-inv" onclick="setHandoverSource('inventory')">${t('fromInventory')}</button>
+        <button id="ho-src-manual" class="${handoverSource === 'manual' ? 'on' : ''}" onclick="setHandoverSource('manual')">${t('manualEntry')}</button>
+        <button id="ho-src-inv" class="${handoverSource === 'inventory' ? 'on' : ''}" onclick="setHandoverSource('inventory')">${t('fromInventory')}</button>
       </div>
-      <div class="field"><label>${t('giver')}</label><input value="${esc(state.user.name)}" disabled></div>
+      <div class="field"><label>${t('giver')}</label><input value="${esc(existing?.giverName || state.user.name)}" disabled></div>
       <div class="field"><label>${t('receiver')}</label>
         <div class="select-box"><select id="ho-receiver">
           <option value="">${t('chooseName')}</option>
-          ${users.filter((u) => u.id !== state.user.id).map((u) => `<option value="${u.id}">${esc(u.name)}</option>`).join('')}
+          ${users.filter((u) => u.id !== giverId).map((u) => `<option value="${u.id}"${existing?.receiverId === u.id ? ' selected' : ''}>${esc(u.name)}</option>`).join('')}
         </select></div></div>
       <h3>${t('batteries')} — ${t('charged')}</h3>
-      ${stepperRows('ho-c', BATT)}
+      ${stepperRows('ho-c', BATT, existing?.charged)}
       <h3 style="margin-top:16px">${t('batteries')} — ${t('uncharged')}</h3>
-      ${stepperRows('ho-u', BATT)}
-      <div class="total-bar"><span>${t('total')} ${t('batteries')}</span><b id="grand-total" data-parts="ho-c:${BATT.join(',')};ho-u:${BATT.join(',')}">0</b></div>
+      ${stepperRows('ho-u', BATT, existing?.uncharged)}
+      <div class="total-bar"><span>${t('total')} ${t('batteries')}</span><b id="grand-total" data-parts="ho-c:${BATT.join(',')};ho-u:${BATT.join(',')}">${fmtNum(existing?.batteryTotal || 0)}</b></div>
       <div class="dt-row">
-        <div class="field"><label>${t('maintDevices')}</label><input id="ho-maint" type="text" inputmode="numeric" value="0" dir="ltr" style="text-align:center"></div>
-        <div class="field"><label>${t('distDevices')}</label><input id="ho-dist" type="text" inputmode="numeric" value="0" dir="ltr" style="text-align:center"></div>
+        <div class="field"><label>${t('maintDevices')}</label><input id="ho-maint" type="text" inputmode="numeric" value="${fmtNum(existing?.maintDevices || 0)}" dir="ltr" style="text-align:center"></div>
+        <div class="field"><label>${t('distDevices')}</label><input id="ho-dist" type="text" inputmode="numeric" value="${fmtNum(existing?.distDevices || 0)}" dir="ltr" style="text-align:center"></div>
       </div>
-      <button class="btn" id="ho-save" onclick="saveHandover()">${t('handoverSave')}</button>
+      <div class="field"><label>${t('notes')}</label><input id="ho-notes" value="${esc(existing?.notes || '')}"></div>
+      <button class="btn" id="ho-save" onclick="saveHandover('${editId}')">${existing ? t('saveChanges') : t('handoverSave')}</button>
       <div id="ho-done"></div>
     </div>
     <div class="card">
@@ -861,12 +907,16 @@ async function showHandover() {
         const mine = handoverStatusOf(h) === 'pending' && isHandoverReceiver(h);
         return `<div class="user-row"><div class="info">
           <b>${esc(h.giverName)} ← ${esc(h.receiverName || '—')}</b>
-          <span>${handoverCountsLine(h)} — ${w.date} ${w.time}</span>
+          <span>${handoverCountsLine(h)} — ${w.date} ${w.time}${h.editedAt ? ' · ' + t('edited') : ''}</span>
           ${handoverStatusChip(h)}</div>
-          ${mine ? `<div style="display:flex;gap:8px">
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+          ${mine ? `
             <button class="small-btn" onclick="acceptHandover('${h.id}', this)">✓ ${t('accept')}</button>
-            <button class="small-btn danger" onclick="rejectHandover('${h.id}', this)">✕ ${t('reject')}</button>
-          </div>` : ''}
+            <button class="small-btn danger" onclick="rejectHandover('${h.id}', this)">✕ ${t('reject')}</button>` : ''}
+          ${canEditRecord(h.giverId) ? `
+            <button class="small-btn" onclick="editHandover('${h.id}')">✎ ${t('edit')}</button>
+            <button class="small-btn danger" onclick="deleteHandover('${h.id}', this)">🗑 ${t('deleteMovement')}</button>` : ''}
+          </div>
         </div>`;
       }).join('') : `<div class="muted">${t('noData')}</div>`}
     </div>`);
@@ -893,7 +943,7 @@ window.setHandoverSource = (src) => {
     updateTotals();
   }
 };
-window.saveHandover = async () => {
+window.saveHandover = async (editId = '') => {
   if (savingHandover || handoverSaved) return;
   savingHandover = true;
   const unlock = lockSaveBtn($('#ho-save'));
@@ -905,14 +955,17 @@ window.saveHandover = async () => {
       distDevices: parseInt(enDigits($('#ho-dist').value), 10) || 0,
       receiverId: $('#ho-receiver').value,
       source: handoverSource,
+      notes: $('#ho-notes')?.value.trim() || '',
       idempotencyKey: handoverIdemKey,
     };
     if (!body.receiverId) {
       $('#form-err').innerHTML = `<div class="err">${t('receiverRequired')}</div>`;
       return;
     }
-    const { status, data } = await api('/handovers', { method: 'POST', body });
-    if (status !== 201) {
+    const { status, data } = editId
+      ? await api('/handovers/' + editId, { method: 'PUT', body })
+      : await api('/handovers', { method: 'POST', body });
+    if (status !== (editId ? 200 : 201)) {
       if (data.error === 'idempotency_conflict') handoverIdemKey = newIdemKey();
       $('#form-err').innerHTML = `<div class="err">${errText(data)}</div>`;
       return;
@@ -923,8 +976,10 @@ window.saveHandover = async () => {
     const h = data.handover;
     // Not complete yet: WhatsApp announce happens after the receiver accepts.
     $('#ho-done').innerHTML = `
-      <div class="ok">⏳ ${t('handoverPendingMsg')} (${esc(h.receiverName || '')})</div>
-      <button class="btn secondary" onclick="showHandover()">${t('newHandover')}</button>`;
+      <div class="ok">${editId
+        ? (data.resetToPending ? '⏳ ' + t('handoverResetPending') : t('handoverUpdated'))
+        : '⏳ ' + t('handoverPendingMsg')} (${esc(h.receiverName || '')})</div>
+      <button class="btn secondary" onclick="showHandover()">${editId ? t('handoverLog') : t('newHandover')}</button>`;
     $('#ho-done').scrollIntoView({ behavior: 'smooth' });
   } finally {
     savingHandover = false;
@@ -932,6 +987,23 @@ window.saveHandover = async () => {
   }
 };
 window.showHandover = showHandover;
+window.editHandover = (id) => {
+  const item = (window._handoverItems || []).find((h) => h.id === id) ||
+    (window._logItems || []).find((i) => i.id === id);
+  if (item) showHandover(item);
+};
+window.deleteHandover = async (id, btn) => {
+  if (!confirm(t('confirmDeleteHandover'))) return;
+  if (btn) btn.disabled = true;
+  const { status, data } = await api('/handovers/' + id, { method: 'DELETE' });
+  if (status !== 200) {
+    if (btn) btn.disabled = false;
+    toast(errText(data));
+    return;
+  }
+  toast(t('handoverDeleted'));
+  if (state.screen === 'log') showLog(); else showHandover();
+};
 window.acceptHandover = async (id, btn) => {
   if (btn) btn.disabled = true;
   const { status, data } = await api(`/handovers/${id}/accept`, { method: 'POST' });
@@ -1002,11 +1074,20 @@ async function showLog() {
                 <button class="small-btn" onclick="acceptHandover('${i.id}', this)">✓ ${t('accept')}</button>
                 <button class="small-btn danger" onclick="rejectHandover('${i.id}', this)">✕ ${t('reject')}</button>
               </div>` : ''}
-          ${['receipt', 'delivery', 'maintenance'].includes(i.kind) &&
-            (i.byId === state.user.id || state.user.role === 'manager')
+          ${['receipt', 'delivery', 'maintenance'].includes(i.kind) && canEditRecord(i.byId)
             ? `<div style="margin-top:8px;display:flex;gap:8px">
                 <button class="small-btn" onclick="editMovement('${i.id}')">✎ ${t('edit')}</button>
                 <button class="small-btn danger" onclick="deleteMovement('${i.id}', this)">🗑 ${t('deleteMovement')}</button>
+              </div>` : ''}
+          ${i.kind === 'inventory' && canEditRecord(i.byId)
+            ? `<div style="margin-top:8px;display:flex;gap:8px">
+                <button class="small-btn" onclick="editInventory('${i.id}')">✎ ${t('edit')}</button>
+                <button class="small-btn danger" onclick="deleteInventory('${i.id}', this)">🗑 ${t('deleteMovement')}</button>
+              </div>` : ''}
+          ${i.kind === 'handover' && canEditRecord(i.giverId)
+            ? `<div style="margin-top:8px;display:flex;gap:8px">
+                <button class="small-btn" onclick="editHandover('${i.id}')">✎ ${t('edit')}</button>
+                <button class="small-btn danger" onclick="deleteHandover('${i.id}', this)">🗑 ${t('deleteMovement')}</button>
               </div>` : ''}
         </div></div>`;
     }).join('')}</div>` : `<div class="card muted">${t('noData')}</div>`}`);

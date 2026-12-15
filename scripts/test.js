@@ -414,6 +414,126 @@ async function call(method, p, body, token) {
       console.log('SKIP  employee location checks — no shift open at test time');
     }
 
+
+    // ----- edit/delete inventory + handover -----
+    r = await call('POST', '/api/inventory', { charged: { N: 1, S: 2 }, uncharged: { Y: 3 } }, token);
+    const invEditId = r.data.inventory.id;
+    const invCreatedAt = r.data.inventory.createdAt;
+    check('inventory for edit created (total 6)', r.status === 201 && r.data.inventory.total === 6);
+    r = await call('PUT', `/api/inventory/${invEditId}`, { charged: { N: 4, S: 2 }, uncharged: { Y: 3, C: 1 } }, token);
+    check('edit inventory counts/total, createdAt kept', r.status === 200 &&
+      r.data.inventory.total === 10 && r.data.inventory.charged.N === 4 &&
+      r.data.inventory.createdAt === invCreatedAt && !!r.data.inventory.editedAt,
+      JSON.stringify(r.data.inventory));
+    r = await call('GET', '/api/dashboard', null, token);
+    check('dashboard latest inventory reflects edit', r.data.latestInventory.total === 10 &&
+      r.data.latestInventory.charged === 6 && r.data.latestInventory.uncharged === 4, JSON.stringify(r.data.latestInventory));
+    r = await call('GET', `/api/report?from=${from}&to=${to}&type=inventory`, null, token);
+    check('inventory report reflects edit', r.data.latest.id === invEditId && r.data.latest.total === 10);
+    r = await call('PUT', '/api/inventory/nope123', { charged: {}, uncharged: {} }, token);
+    check('edit missing inventory 404', r.status === 404);
+    r = await call('PUT', `/api/inventory/${invEditId}`, { charged: {}, uncharged: {} });
+    check('edit inventory unauthenticated rejected', r.status === 401);
+    // manager edits any inventory (recv1 is manager-role, not the owner)
+    r = await call('PUT', `/api/inventory/${invEditId}`, { charged: { N: 5, S: 2 }, uncharged: { Y: 3, C: 1 } }, recvTok);
+    check('manager edits any inventory', r.status === 200 && r.data.inventory.total === 11 &&
+      r.data.inventory.editedByName === 'مستلم تجريبي');
+    r = await call('DELETE', `/api/inventory/${invEditId}`, null, token);
+    check('delete inventory', r.status === 200 && r.data.ok === true);
+    r = await call('GET', '/api/inventory', null, token);
+    check('deleted inventory gone, latest falls back', !r.data.inventory.some((i) => i.id === invEditId) &&
+      r.data.latest.id !== invEditId);
+    r = await call('GET', '/api/log', null, token);
+    check('deleted inventory gone from log', !r.data.items.some((i) => i.id === invEditId));
+    r = await call('DELETE', `/api/inventory/${invEditId}`, null, token);
+    check('delete missing inventory 404', r.status === 404);
+
+    // handover edit: notes-only keeps acceptance; counts change resets to pending
+    r = await call('PUT', `/api/handovers/${hoAcceptId}`,
+      { charged: { N: 10 }, uncharged: { S: 5 }, maintDevices: 2, distDevices: 3, receiverId: recvId, source: 'manual', notes: 'ملحوظة' }, token);
+    check('handover notes-only edit keeps accepted status', r.status === 200 &&
+      r.data.handover.status === 'accepted' && r.data.resetToPending === false &&
+      r.data.handover.notes === 'ملحوظة' && !!r.data.handover.editedAt, JSON.stringify(r.data.handover));
+    r = await call('PUT', `/api/handovers/${hoAcceptId}`,
+      { charged: { N: 11 }, uncharged: { S: 5 }, maintDevices: 2, distDevices: 3, receiverId: recvId, source: 'manual', notes: 'ملحوظة' }, token);
+    check('handover counts edit resets to pending', r.status === 200 &&
+      r.data.handover.status === 'pending' && r.data.handover.accepted === false &&
+      r.data.resetToPending === true && !r.data.handover.acceptedBy && !r.data.handover.acceptedAt &&
+      r.data.handover.batteryTotal === 16, JSON.stringify(r.data.handover));
+    r = await call('GET', '/api/log', null, token);
+    const logReset = r.data.items.find((i) => i.id === hoAcceptId);
+    check('log shows reset pending + edited + counts for prefill', !!logReset &&
+      logReset.status === 'pending' && !!logReset.editedAt && logReset.charged.N === 11);
+    r = await call('POST', `/api/handovers/${hoAcceptId}/accept`, {}, recvTok);
+    check('receiver re-accepts after edit reset', r.status === 200 && r.data.handover.status === 'accepted');
+    // receiver change also resets
+    const otherUser = (await call('GET', '/api/users', null, token)).data.users.find((u) => u.username === 'other1');
+    r = await call('PUT', `/api/handovers/${hoAcceptId}`,
+      { charged: { N: 11 }, uncharged: { S: 5 }, maintDevices: 2, distDevices: 3, receiverId: otherUser.id, source: 'manual' }, token);
+    check('handover receiver change resets to pending', r.status === 200 &&
+      r.data.handover.status === 'pending' && r.data.resetToPending === true &&
+      r.data.handover.receiverName === 'شخص آخر');
+    r = await call('POST', `/api/handovers/${hoAcceptId}/accept`, {}, recvTok);
+    check('old receiver cannot accept after receiver change', r.status === 403 && r.data.error === 'not_receiver');
+    r = await call('POST', `/api/handovers/${hoAcceptId}/accept`, {}, otherTok);
+    check('new receiver accepts', r.status === 200 && r.data.handover.status === 'accepted');
+    r = await call('PUT', `/api/handovers/${hoAcceptId}`,
+      { charged: { N: 11 }, uncharged: { S: 5 }, maintDevices: 2, distDevices: 3, receiverId: (await call('GET', '/api/me', null, token)).data.user.id }, token);
+    check('handover edit receiver=giver rejected', r.status === 400 && r.data.error === 'receiver_same_as_giver');
+    r = await call('PUT', '/api/handovers/nope123', { charged: {}, uncharged: {}, receiverId: recvId }, token);
+    check('edit missing handover 404', r.status === 404);
+    r = await call('DELETE', `/api/handovers/${hoAcceptId}`);
+    check('delete handover unauthenticated rejected', r.status === 401);
+    // manager deletes any handover (rejected one)
+    r = await call('DELETE', `/api/handovers/${hoRejectId}`, null, recvTok);
+    check('manager deletes any handover', r.status === 200);
+    r = await call('GET', '/api/handovers', null, token);
+    check('deleted handover gone from list', !r.data.handovers.some((h) => h.id === hoRejectId));
+    r = await call('GET', '/api/log', null, token);
+    check('deleted handover gone from log', !r.data.items.some((i) => i.id === hoRejectId));
+    r = await call('DELETE', `/api/handovers/${hoRejectId}`, null, token);
+    check('delete missing handover 404', r.status === 404);
+
+    const health3 = (await call('GET', '/api/health')).data;
+    if (health3.openShifts.length) {
+      // location was set above; employee at warehouse coords
+      r = await call('POST', '/api/login', { username: 'emp1', pin: '111111', shift: health3.openShifts[0], coords: { lat: 30.0501, lng: 31.2401 } });
+      const empTok3 = r.data.token;
+      check('employee login for inventory/handover permission checks', r.status === 200, JSON.stringify(r.data));
+      const mgrInvId = (await call('GET', '/api/inventory', null, token)).data.latest.id;
+      r = await call('PUT', `/api/inventory/${mgrInvId}`, { charged: { N: 1 }, uncharged: {} }, empTok3);
+      check('employee cannot edit another user inventory', r.status === 403 && r.data.error === 'not_owner', JSON.stringify(r.data));
+      r = await call('DELETE', `/api/inventory/${mgrInvId}`, null, empTok3);
+      check('employee cannot delete another user inventory', r.status === 403 && r.data.error === 'not_owner');
+      r = await call('PUT', `/api/handovers/${hoAcceptId}`,
+        { charged: { N: 1 }, uncharged: {}, maintDevices: 0, distDevices: 0, receiverId: recvId }, empTok3);
+      check('employee cannot edit another user handover', r.status === 403 && r.data.error === 'not_owner', JSON.stringify(r.data));
+      r = await call('DELETE', `/api/handovers/${hoAcceptId}`, null, empTok3);
+      check('employee cannot delete another user handover', r.status === 403 && r.data.error === 'not_owner');
+      r = await call('POST', '/api/inventory', { charged: { N: 2 }, uncharged: {} }, empTok3);
+      const empInvId = r.data.inventory.id;
+      r = await call('PUT', `/api/inventory/${empInvId}`, { charged: { N: 3 }, uncharged: {} }, empTok3);
+      check('employee edits own inventory', r.status === 200 && r.data.inventory.total === 3);
+      r = await call('DELETE', `/api/inventory/${empInvId}`, null, empTok3);
+      check('employee deletes own inventory', r.status === 200);
+      r = await call('POST', '/api/handovers', { charged: { N: 2 }, uncharged: {}, maintDevices: 1, distDevices: 0, receiverId: recvId }, empTok3);
+      const empHoId = r.data.handover.id;
+      r = await call('PUT', `/api/handovers/${empHoId}`,
+        { charged: { N: 4 }, uncharged: {}, maintDevices: 1, distDevices: 0, receiverId: recvId }, empTok3);
+      check('employee edits own handover', r.status === 200 && r.data.handover.batteryTotal === 4);
+      r = await call('DELETE', `/api/handovers/${empHoId}`, null, empTok3);
+      check('employee deletes own handover', r.status === 200);
+    } else {
+      console.log('SKIP  inventory/handover employee permission checks — no shift open at test time');
+    }
+    const appJsEdit = await (await fetch(BASE + '/app.js')).text();
+    check('inventory+handover edit/delete UI present (ar/en)',
+      appJsEdit.includes('editInventory') && appJsEdit.includes('deleteInventory') &&
+      appJsEdit.includes('editHandover') && appJsEdit.includes('deleteHandover') &&
+      appJsEdit.includes('تعديل الجرد') && appJsEdit.includes('Edit shift handover') &&
+      appJsEdit.includes('confirmDeleteInventory') && appJsEdit.includes('confirmDeleteHandover') &&
+      appJsEdit.includes('handoverResetPending'));
+
     // ----- active users (manager only) -----
     r = await call('GET', '/api/active-users', null, token);
     check('active users: manager sees signed-in users with login + last activity',
@@ -444,8 +564,8 @@ async function call(method, p, body, token) {
       appJsSave.includes('if (savingHandover || handoverSaved) return'));
     const swJs = await (await fetch(BASE + '/sw.js')).text();
     const indexHtml = await (await fetch(BASE + '/')).text();
-    check('cache-busted shell (SW v4 + versioned app.js)',
-      swJs.includes('rabbit-hub-v4-') && /app\.js\?v=/.test(indexHtml) && /app\.js\?v=/.test(swJs));
+    check('cache-busted shell (SW v5 + versioned app.js)',
+      swJs.includes('rabbit-hub-v5-') && /app\.js\?v=/.test(indexHtml) && /app\.js\?v=/.test(swJs));
 
     r = await call('GET', '/api/me', null, 'bad-token');
     check('bad token rejected', r.status === 401);
