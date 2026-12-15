@@ -401,6 +401,23 @@ async function call(method, p, body, token) {
       console.log('SKIP  employee location checks — no shift open at test time');
     }
 
+    // ----- active users (manager only) -----
+    r = await call('GET', '/api/active-users', null, token);
+    check('active users: manager sees signed-in users with login + last activity',
+      r.status === 200 && r.data.count >= 1 &&
+      r.data.active.every((u) => u.name && u.role && u.loginAt && u.lastSeenAt) &&
+      !JSON.stringify(r.data).includes('pinHash'),
+      JSON.stringify(r.data).slice(0, 200));
+    const appJsActive = await (await fetch(BASE + '/app.js')).text();
+    check('active users UI present (drawer + screen + ar/en)',
+      appJsActive.includes('showActiveUsers') && appJsActive.includes('activeUsers') &&
+      appJsActive.includes('المسجلين دخول دلوقتي') && appJsActive.includes('Signed in now') &&
+      appJsActive.includes('toggleActiveMovements') && appJsActive.includes('movementsToday'));
+    check('active users: movements executed today per user',
+      r.data.active.every((u) => typeof u.movementsCount === 'number' && Array.isArray(u.movementsToday)) &&
+      r.data.active.some((u) => u.movementsCount > 0 &&
+        u.movementsToday.every((m) => m.type && m.createdAt && m.batteries && m.devices)));
+
     r = await call('GET', '/api/me', null, 'bad-token');
     check('bad token rejected', r.status === 401);
   } finally {

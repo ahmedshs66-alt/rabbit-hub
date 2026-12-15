@@ -21,7 +21,7 @@ const I18N = {
     log: 'سجل الشفت', logD: 'كل الحركات في خط زمني',
     reports: 'التقارير', reportsD: 'تقارير وإحصائيات بالفترة',
     dashboard: 'الأرقام الحالية', dashboardD: 'ملخص شغل النهاردة',
-    users: 'المستخدمين', location: 'لوكيشن المخزن', back: 'رجوع', home: 'الرئيسية',
+    users: 'المستخدمين', activeUsers: 'المسجلين دخول دلوقتي', activeUsersHint: 'اللي مسجلين دخول ونشطين على الأبلكيشن دلوقتي، بوقت الدخول وآخر نشاط.', loginTime: 'وقت الدخول', lastActivity: 'آخر نشاط', refresh: 'تحديث', noActiveUsers: 'مفيش حد مسجل دخول دلوقتي', movementsToday: 'حركات النهاردة', tapForMovements: 'دوس عليه تشوف حركاته', noMovementsToday: 'ما نفذش حركات النهاردة لسه', location: 'لوكيشن المخزن', back: 'رجوع', home: 'الرئيسية',
     changePassword: 'تغيير كلمة المرور', currentPassword: 'كلمة المرور الحالية (6 أرقام)',
     newPassword6: 'كلمة المرور الجديدة (6 أرقام)', confirmPassword: 'تأكيد كلمة المرور الجديدة',
     changePasswordBtn: 'تغيير كلمة المرور', passwordChanged: 'كلمة المرور اتغيرت ✓',
@@ -110,7 +110,7 @@ const I18N = {
     log: 'Shift log', logD: 'All movements on a timeline',
     reports: 'Reports', reportsD: 'Reports & analytics by period',
     dashboard: 'Current numbers', dashboardD: "Today's work summary",
-    users: 'Users', location: 'Warehouse location', back: 'Back', home: 'Home',
+    users: 'Users', activeUsers: 'Signed in now', activeUsersHint: 'Who is signed in and active on the app right now, with login time and last activity.', loginTime: 'Login time', lastActivity: 'Last activity', refresh: 'Refresh', noActiveUsers: 'Nobody is signed in right now', movementsToday: 'Movements today', tapForMovements: 'Tap to see their movements', noMovementsToday: 'No movements executed today yet', location: 'Warehouse location', back: 'Back', home: 'Home',
     changePassword: 'Change password', currentPassword: 'Current password (6 digits)',
     newPassword6: 'New password (6 digits)', confirmPassword: 'Confirm new password',
     changePasswordBtn: 'Change password', passwordChanged: 'Password changed ✓',
@@ -470,6 +470,7 @@ function shell(content, { greet = false } = {}) {
         <button class="item" onclick="go('home')"><span class="dot" style="background:#006941"></span>${t('home')}</button>
         ${SECTIONS.map((s) => `<button class="item" onclick="go('${s.key}')"><span class="dot" style="background:${s.color}"></span>${t(s.title)}</button>`).join('')}
         ${isManager ? `
+          <button class="item" onclick="go('active-users')"><span class="dot" style="background:#2e9e5b"></span>${t('activeUsers')}</button>
           <button class="item" onclick="go('users')"><span class="dot" style="background:#455a64"></span>${t('users')}</button>
           <button class="item" onclick="go('location')"><span class="dot" style="background:#c62828"></span>${t('location')}</button>` : ''}
         <button class="item" onclick="go('change-password')"><span class="dot" style="background:#00897b"></span>${t('changePassword')}</button>
@@ -1232,6 +1233,43 @@ window.downloadReport = () => {
   URL.revokeObjectURL(a.href);
 };
 
+// ---------------- active users (manager) ----------------
+async function showActiveUsers() {
+  state.screen = 'active-users';
+  shell(`${backRow(t('activeUsers'))}<div class="card muted">…</div>`);
+  const { data } = await api('/active-users');
+  const active = data.active || [];
+  shell(`
+    ${backRow(t('activeUsers'))}
+    <div class="card"><div class="muted">${t('activeUsersHint')}</div>
+      <button class="small-btn" style="margin-top:10px" onclick="showActiveUsers()">↻ ${t('refresh')}</button></div>
+    <div class="card">
+      ${active.length ? active.map((u) => `<div class="user-row" style="cursor:pointer" onclick="toggleActiveMovements('${u.id}')">
+        <div class="info"><b>● ${esc(u.name)}</b>
+          <span>${esc(u.username)} · ${t('shift')} ${t(u.shift)}</span>
+          <span>${t('loginTime')}: ${fmtDateTime(u.loginAt).date} ${fmtDateTime(u.loginAt).time}</span>
+          <span>${t('lastActivity')}: ${fmtDateTime(u.lastSeenAt).date} ${fmtDateTime(u.lastSeenAt).time}</span>
+          <span><b>${t('movementsToday')}: ${fmtNum(u.movementsCount || 0)}</b> · ${t('tapForMovements')} ▾</span>
+          <div id="amv-${u.id}" style="display:none;margin-top:8px">
+            ${(u.movementsToday || []).length ? u.movementsToday.map((m) => `<div class="muted" style="padding:4px 0;border-top:1px solid #eee">
+              ${m.type === 'receipt' ? '⬇ ' + t('receipt') : m.type === 'delivery' ? '⬆ ' + t('delivery') : '🛠 ' + t('maintenance')}
+              ${m.area ? ' · ' + esc(m.area) : ''}
+              · ${esc(countsText(m.batteries, BATT) || '—')} ${t('itemBatteries')}
+              · ${esc(countsText(m.devices, DEV) || '—')} ${t('itemDevices')}
+              · ${fmtDateTime(m.createdAt).time}${m.edited ? ' · ' + t('edited') : ''}
+            </div>`).join('') : `<div class="muted">${t('noMovementsToday')}</div>`}
+          </div>
+        </div>
+        <span class="chip ${u.role === 'manager' ? '' : 'emp'}">${t(u.role)}</span>
+      </div>`).join('') : `<div class="muted">${t('noActiveUsers')}</div>`}
+    </div>`);
+}
+window.showActiveUsers = showActiveUsers;
+window.toggleActiveMovements = (id) => {
+  const el = document.getElementById('amv-' + id);
+  if (el) el.style.display = el.style.display === 'none' ? 'block' : 'none';
+};
+
 // ---------------- users (manager) ----------------
 let editingUser = null;
 async function showUsers() {
@@ -1408,6 +1446,7 @@ function render(screen = state.screen) {
     case 'reports': return showReports();
     case 'dashboard': return showDashboard();
     case 'users': return showUsers();
+    case 'active-users': return showActiveUsers();
     case 'change-password': return showChangePassword();
     case 'location': return showLocation();
     default: return showHome();
