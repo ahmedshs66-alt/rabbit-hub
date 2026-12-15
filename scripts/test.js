@@ -594,8 +594,8 @@ async function call(method, p, body, token) {
       appJsSave.includes('if (savingHandover || handoverSaved) return'));
     const swJs = await (await fetch(BASE + '/sw.js')).text();
     const indexHtml = await (await fetch(BASE + '/')).text();
-    check('cache-busted shell (SW v8 + versioned app.js)',
-      swJs.includes('rabbit-hub-v8-') && /app\.js\?v=/.test(indexHtml) && /app\.js\?v=/.test(swJs));
+    check('cache-busted shell (SW v9 + versioned app.js)',
+      swJs.includes('rabbit-hub-v9-') && /app\.js\?v=/.test(indexHtml) && /app\.js\?v=/.test(swJs));
 
     // ----- shift filter: الكل / صباحي / مسائي / ليلي (Ahmed, 2026-12-15) -----
     // Manager token is a morning-shift session; add an evening movement via
@@ -637,6 +637,51 @@ async function call(method, p, body, token) {
       appJsShift.includes('allShifts') && appJsShift.includes('الكل') && appJsShift.includes('All') &&
       appJsShift.includes("shiftFilterRow('home')") && appJsShift.includes("shiftFilterRow('dashboard')") &&
       appJsShift.includes("shiftFilterRow('log')") && appJsShift.includes('statLabel'));
+
+
+    // ----- WhatsApp group link per area (Ahmed, 2026-12-15) -----
+    r = await call('POST', '/api/settings/whatsapp-groups',
+      { whatsappGroups: { 'مصر الجديدة': 'https://chat.whatsapp.com/AbCdEfGh12345678', 'المقطم': 'wa.me/201012345678' } }, token);
+    check('whatsapp groups: manager saves group + wa.me self-test links',
+      r.status === 200 && r.data.whatsappGroups['مصر الجديدة'] === 'https://chat.whatsapp.com/AbCdEfGh12345678' &&
+      r.data.whatsappGroups['المقطم'] === 'https://wa.me/201012345678', JSON.stringify(r.data));
+    r = await call('POST', '/api/settings/whatsapp-groups',
+      { whatsappGroups: { 'وسط البلد': 'https://example.com/group' } }, token);
+    check('whatsapp groups: invalid link rejected with area',
+      r.status === 400 && r.data.error === 'invalid_whatsapp_link' && r.data.area === 'وسط البلد', JSON.stringify(r.data));
+    r = await call('GET', '/api/settings/whatsapp-groups', null, token);
+    check('whatsapp groups: manager reads saved links, invalid one not stored',
+      r.status === 200 && r.data.whatsappGroups['مصر الجديدة'] && !r.data.whatsappGroups['وسط البلد'], JSON.stringify(r.data));
+    r = await call('GET', '/api/me', null, token);
+    check('whatsapp groups: exposed via /me for notify flow',
+      r.data.whatsappGroups && r.data.whatsappGroups['المقطم'] === 'https://wa.me/201012345678', JSON.stringify(r.data.whatsappGroups));
+    r = await call('POST', '/api/movements',
+      { type: 'delivery', area: 'مصر الجديدة', batteries: { S: 3 }, devices: {}, force: true }, token);
+    check('whatsapp groups: movement save returns area group link',
+      r.status === 201 && r.data.whatsappGroup === 'https://chat.whatsapp.com/AbCdEfGh12345678', JSON.stringify(r.data));
+    r = await call('POST', '/api/movements',
+      { type: 'delivery', area: 'حلوان', batteries: { N: 1 }, devices: {}, force: true }, token);
+    check('whatsapp groups: area without link returns null (share fallback)',
+      r.status === 201 && r.data.whatsappGroup === null, JSON.stringify(r.data));
+    const healthWa = (await call('GET', '/api/health')).data;
+    if (healthWa.openShifts.length) {
+      const empWa = await call('POST', '/api/login', { username: 'emp1', pin: '111111', shift: healthWa.openShifts[0], coords: { lat: 30.0501, lng: 31.2401 } });
+      if (empWa.status === 200) {
+        r = await call('POST', '/api/settings/whatsapp-groups', { whatsappGroups: { 'المقطم': '' } }, empWa.data.token);
+        check('whatsapp groups: employee cannot change links', r.status === 403, JSON.stringify(r.data));
+        r = await call('GET', '/api/settings/whatsapp-groups', null, empWa.data.token);
+        check('whatsapp groups: employee cannot open settings', r.status === 403, JSON.stringify(r.data));
+      }
+    }
+    r = await call('POST', '/api/settings/whatsapp-groups', { whatsappGroups: { 'المقطم': '' } }, token);
+    check('whatsapp groups: empty value clears link, others kept',
+      r.status === 200 && !r.data.whatsappGroups['المقطم'] && !!r.data.whatsappGroups['مصر الجديدة'], JSON.stringify(r.data));
+    const appJsWa = await (await fetch(BASE + '/app.js')).text();
+    check('whatsapp groups UI present (ar/en, notify copies + opens group)',
+      appJsWa.includes('روابط جروبات الواتساب') && appJsWa.includes('WhatsApp group links') &&
+      appJsWa.includes('تبليغ على جروب المخزن') && appJsWa.includes('notifyGroup') &&
+      appJsWa.includes('showWhatsappGroups') && appJsWa.includes('_lastGroupLink') &&
+      appJsWa.includes('pasteInGroup'));
 
     r = await call('GET', '/api/me', null, 'bad-token');
     check('bad token rejected', r.status === 401);

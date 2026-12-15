@@ -33,7 +33,14 @@ const I18N = {
     area: 'المنطقة', batteries: 'البطاريات', devices: 'الأجهزة', notes: 'ملاحظات (اختياري)',
     areaBatteriesOnly: 'بطاريات المنطقة دي', onlyWord: 'بس', removeWord: 'شيل',
     save: 'حفظ', saved: 'اتحفظت ✓', total: 'الإجمالي', newMovement: 'تسجيل حركة جديدة', newHandover: 'تسليم شفت جديد',
-    notifyWhatsapp: 'تبليغ واتساب', copyMsg: 'نسخ الرسالة', copied: 'اتنسخت ✓',
+    notifyWhatsapp: 'تبليغ واتساب', notifyGroup: 'تبليغ على جروب المخزن', copyMsg: 'نسخ الرسالة', copied: 'اتنسخت ✓',
+    pasteInGroup: 'الرسالة اتنسخت، الزقها في الجروب وابعت',
+    whatsappGroups: 'روابط جروبات الواتساب',
+    whatsappGroupsHint: 'حط لينك جروب كل منطقة، ولما حد يدوس تبليغ الرسالة هتتنسخ ويفتح جروب المخزن على طول عشان يلزقها ويبعت. لينك الجروب من واتساب: افتح الجروب، دوس على اسمه، دعوة عبر رابط، نسخ الرابط.',
+    whatsappSelfTestHint: 'للتجربة على نفسك الأول: حط wa.me/رقمك (بكود الدولة من غير +) بدل لينك الجروب، والرسالة هتوصلك انت.',
+    groupLinkPlaceholder: 'https://chat.whatsapp.com/… أو wa.me/2010…',
+    saveGroupLinks: 'حفظ الروابط', groupLinksSaved: 'روابط الجروبات اتحفظت ✓',
+    invalidWhatsappLink: 'في لينك مش صح، لازم يكون لينك جروب واتساب أو wa.me/رقم',
     duplicateWarn: 'الحركة دي اتسجلت قبل كده النهاردة في نفس الشفت بواسطة',
     duplicateQ: 'تسجلها تاني؟', yesSave: 'أيوه سجل', cancel: 'إلغاء',
     charged: 'مشحون', uncharged: 'غير مشحون', saveInventory: 'تسجيل الجرد',
@@ -129,7 +136,14 @@ const I18N = {
     area: 'Area', batteries: 'Batteries', devices: 'Devices', notes: 'Notes (optional)',
     areaBatteriesOnly: 'Battery types for this area', onlyWord: 'only', removeWord: 'remove',
     save: 'Save', saved: 'Saved ✓', total: 'Total', newMovement: 'Record a new movement', newHandover: 'New handover',
-    notifyWhatsapp: 'Notify on WhatsApp', copyMsg: 'Copy message', copied: 'Copied ✓',
+    notifyWhatsapp: 'Notify on WhatsApp', notifyGroup: 'Notify warehouse group', copyMsg: 'Copy message', copied: 'Copied ✓',
+    pasteInGroup: 'Message copied — paste it in the group and send',
+    whatsappGroups: 'WhatsApp group links',
+    whatsappGroupsHint: 'Paste each area group link. On Notify, the message is copied and that warehouse group opens so it can be pasted and sent. Get the link in WhatsApp: open the group, tap its name, Invite via link, Copy link.',
+    whatsappSelfTestHint: 'To test on yourself first: put wa.me/your-number (country code, no +) instead of a group link and the message comes to you.',
+    groupLinkPlaceholder: 'https://chat.whatsapp.com/… or wa.me/2010…',
+    saveGroupLinks: 'Save links', groupLinksSaved: 'Group links saved ✓',
+    invalidWhatsappLink: 'One link is not valid; use a WhatsApp group link or wa.me/number',
     duplicateWarn: 'This movement was already recorded today in this shift by',
     duplicateQ: 'Record it again?', yesSave: 'Yes, record', cancel: 'Cancel',
     charged: 'Charged', uncharged: 'Uncharged', saveInventory: 'Save inventory',
@@ -284,6 +298,7 @@ function errText(data) {
     same_password: 'samePassword', not_owner: 'notOwnerRecord', idempotency_conflict: 'idempotencyConflict',
     receiver_required: 'receiverRequired', receiver_same_as_giver: 'receiverSameAsGiver',
     not_receiver: 'notReceiver', handover_not_pending: 'handoverNotPending',
+    invalid_whatsapp_link: 'invalidWhatsappLink',
   };
   return t(map[data?.error] || 'serverError');
 }
@@ -493,6 +508,7 @@ function shell(content, { greet = false } = {}) {
         ${isManager ? `
           <button class="item" onclick="go('active-users')"><span class="dot" style="background:#2e9e5b"></span>${t('activeUsers')}</button>
           <button class="item" onclick="go('users')"><span class="dot" style="background:#455a64"></span>${t('users')}</button>
+          <button class="item" onclick="go('whatsapp-groups')"><span class="dot" style="background:#25d366"></span>${t('whatsappGroups')}</button>
           <button class="item" onclick="go('location')"><span class="dot" style="background:#c62828"></span>${t('location')}</button>` : ''}
         <button class="item" onclick="go('change-password')"><span class="dot" style="background:#00897b"></span>${t('changePassword')}</button>
         <button class="item" onclick="toggleLang()"><span class="dot" style="background:#f5b800"></span>${state.lang === 'ar' ? 'English' : 'العربية'}</button>
@@ -736,9 +752,12 @@ window.saveMovement = async (type, force, editId = '') => {
     if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = '✓ ' + t('saved'); saveBtn.style.background = '#1b8a3c'; }
     const msg = movementMessage(type, body.batteries, body.devices);
     const mvId = data.movement.id;
+    // Area WhatsApp group (Ahmed, 2026-12-15): if the manager saved a link
+    // for this area, notify copies the message and opens that group.
+    window._lastGroupLink = data.whatsappGroup || null;
     $('#mv-done').innerHTML = `
       <div class="ok">${editId ? t('movementUpdated') : t('saved')}</div>
-      <button class="btn whatsapp" onclick="notifyWhatsapp('${mvId}', this)">✓ ${t('notifyWhatsapp')}</button>
+      <button class="btn whatsapp" onclick="notifyWhatsapp('${mvId}', this)">✓ ${window._lastGroupLink ? t('notifyGroup') : t('notifyWhatsapp')}</button>
       <button class="btn secondary" onclick="copyText(window._lastMsg)">${t('copyMsg')}</button>
       ${editId ? `<button class="btn secondary" onclick="go('log')">${t('log')}</button>`
         : `<button class="btn secondary" onclick="showMovement('${type}')">${t('newMovement')}</button>`}`;
@@ -751,8 +770,22 @@ window.saveMovement = async (type, force, editId = '') => {
 };
 window.notifyWhatsapp = (id, btn) => {
   api(`/movements/${id}/notified`, { method: 'POST' });
-  btn.textContent = '✓ ' + t('notifyWhatsapp');
-  window.open('https://wa.me/?text=' + encodeURIComponent(window._lastMsg), '_blank');
+  const link = window._lastGroupLink;
+  btn.textContent = '✓ ' + (link ? t('notifyGroup') : t('notifyWhatsapp'));
+  if (link && link.startsWith('https://wa.me/')) {
+    // Self-test / direct number: message arrives prefilled.
+    copyText(window._lastMsg);
+    window.open(link + '?text=' + encodeURIComponent(window._lastMsg), '_blank');
+  } else if (link) {
+    // Group invite link cannot carry a prefilled message: copy, open the
+    // group, user pastes and sends. Copy starts in the same tap so the
+    // popup is not blocked.
+    copyText(window._lastMsg);
+    toast(t('pasteInGroup'));
+    window.open(link, '_blank');
+  } else {
+    window.open('https://wa.me/?text=' + encodeURIComponent(window._lastMsg), '_blank');
+  }
 };
 
 // ---------------- inventory ----------------
@@ -1528,6 +1561,41 @@ window.saveLocationManual = () => {
 };
 window.clearLocation = () => postLocation({ clear: true });
 
+// ---------------- WhatsApp group links (manager) ----------------
+async function showWhatsappGroups() {
+  state.screen = 'whatsapp-groups';
+  shell(`${backRow(t('whatsappGroups'))}<div class="card muted">…</div>`);
+  const { data } = await api('/settings/whatsapp-groups');
+  const links = data.whatsappGroups || {};
+  shell(`
+    ${backRow(t('whatsappGroups'))}
+    <div class="card">
+      <div class="muted">${t('whatsappGroupsHint')}</div>
+      <div class="muted" style="margin-top:8px">${t('whatsappSelfTestHint')}</div>
+      <div id="form-err"></div>
+      ${AREAS.map((a, i) => `<div class="field"><label>${esc(a)}</label>
+        <input id="wg-${i}" dir="ltr" style="text-align:left" placeholder="${t('groupLinkPlaceholder')}"
+          value="${esc(links[a] || '')}"></div>`).join('')}
+      <button class="btn" id="wg-save" onclick="saveWhatsappGroups()">${t('saveGroupLinks')}</button>
+      <div id="wg-done"></div>
+    </div>`);
+}
+window.saveWhatsappGroups = async () => {
+  const whatsappGroups = {};
+  AREAS.forEach((a, i) => { whatsappGroups[a] = enDigits(document.getElementById('wg-' + i).value.trim()); });
+  const btn = $('#wg-save');
+  btn.disabled = true;
+  const { status, data } = await api('/settings/whatsapp-groups', { method: 'POST', body: { whatsappGroups } });
+  btn.disabled = false;
+  if (status !== 200) {
+    $('#form-err').innerHTML = `<div class="err">${errText(data)}${data.area ? ' — ' + esc(data.area) : ''}</div>`;
+    return;
+  }
+  $('#form-err').innerHTML = '';
+  $('#wg-done').innerHTML = `<div class="ok">${t('groupLinksSaved')}</div>`;
+  toast(t('groupLinksSaved'));
+};
+
 // ---------------- change own password (any role) ----------------
 function showChangePassword() {
   state.screen = 'change-password';
@@ -1584,6 +1652,7 @@ function render(screen = state.screen) {
     case 'active-users': return showActiveUsers();
     case 'change-password': return showChangePassword();
     case 'location': return showLocation();
+    case 'whatsapp-groups': return showWhatsappGroups();
     default: return showHome();
   }
 }
