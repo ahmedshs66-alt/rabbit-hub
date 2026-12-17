@@ -34,7 +34,7 @@ const I18N = {
     matched: 'مطابق ✓', shortage: 'عجز', surplus: 'زيادة',
     noShiftStartYet: 'سجّل استلام بداية الشفت الأول عشان المطابقة تتحسب',
     noInventoryForRecon: 'اعمل جرد بطاريات عشان المطابقة تظهر',
-    reconByType: 'المطابقة بالأنواع', reconTypesUnknown: 'أنواع بطاريات بداية الشفت مش معروفة (سجل قديم بالإجمالي بس)، فالمطابقة بالإجمالي بس',
+    reconByType: 'المطابقة بالأنواع', reconBatteriesOnly: 'المطابقة للبطاريات بس، الأجهزة مش داخلة في الحساب', reconTypesUnknown: 'أنواع بطاريات بداية الشفت مش معروفة (سجل قديم بالإجمالي بس)، فالمطابقة بالإجمالي بس',
     log: 'سجل الشفت', logD: 'كل الحركات في خط زمني',
     reports: 'التقارير', reportsD: 'تقارير وإحصائيات بالفترة',
     dashboard: 'الأرقام الحالية', dashboardD: 'ملخص شغل النهاردة',
@@ -155,7 +155,7 @@ const I18N = {
     matched: 'Matched ✓', shortage: 'Shortage', surplus: 'Surplus',
     noShiftStartYet: 'Record the shift-start receipt first so reconciliation can be calculated',
     noInventoryForRecon: 'Do a battery inventory so reconciliation can show',
-    reconByType: 'Reconciliation by type', reconTypesUnknown: 'Shift-start battery types are unknown (older total-only record), so reconciliation is by total only',
+    reconByType: 'Reconciliation by type', reconBatteriesOnly: 'Reconciliation is for batteries only; devices are not included', reconTypesUnknown: 'Shift-start battery types are unknown (older total-only record), so reconciliation is by total only',
     log: 'Shift log', logD: 'All movements on a timeline',
     reports: 'Reports', reportsD: 'Reports & analytics by period',
     dashboard: 'Current numbers', dashboardD: "Today's work summary",
@@ -1319,6 +1319,7 @@ function reconciliationHtml(r) {
     : r.typesUnknown ? `<div class="muted" style="margin-top:10px">${t('reconTypesUnknown')}</div>` : '';
   return `<div class="card">
     <h3>${t('reconciliation')} — ${r.shift === 'all' ? t('allShifts') : t(r.shift)}</h3>
+    <div class="muted">${t('reconBatteriesOnly')}</div>
     ${row(t('openingBatteries'), r.openingBatteries)}
     ${row(t('reconReceipts'), r.receiptBatteries, '+')}
     ${row(t('reconMaintIn'), r.maintInBatteries, '+')}

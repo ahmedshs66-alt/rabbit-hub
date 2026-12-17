@@ -595,7 +595,7 @@ async function call(method, p, body, token) {
     const swJs = await (await fetch(BASE + '/sw.js')).text();
     const indexHtml = await (await fetch(BASE + '/')).text();
     check('cache-busted shell (SW v13 + versioned app.js)',
-      swJs.includes('rabbit-hub-v14-') && /app\.js\?v=/.test(indexHtml) && /app\.js\?v=/.test(swJs));
+      swJs.includes('rabbit-hub-v15-') && /app\.js\?v=/.test(indexHtml) && /app\.js\?v=/.test(swJs));
 
     // ----- shift filter: الكل / صباحي / مسائي / ليلي (Ahmed, 2026-12-15) -----
     // Manager token is a morning-shift session; add an evening movement via
@@ -768,6 +768,28 @@ async function call(method, p, body, token) {
     check('report: maintenance out summary separate',
       r.data.summary.maintenanceOutBatteries.N >= 3 && r.data.summary.maintenanceOutTotal >= 3,
       JSON.stringify(r.data.summary));
+    // Regression (Ahmed, 2026-12-17): devices must NEVER enter
+    // reconciliation. Device-only movements (incl. y devices) in every
+    // direction leave total + by-type equation untouched.
+    for (const mv of [
+      { type: 'receipt', area: 'حلوان', batteries: {}, devices: { y: 3, n: 7 }, force: true },
+      { type: 'delivery', area: 'حلوان', batteries: {}, devices: { y: 2, s: 4 }, force: true },
+      { type: 'maintenance', direction: 'from', batteries: {}, devices: { y: 4 }, force: true },
+      { type: 'maintenance', direction: 'to', batteries: {}, devices: { y: 1, c: 2 }, force: true },
+    ]) {
+      r = await call('POST', '/api/movements', mv, eveTok);
+      check('reconciliation regression setup: device-only ' + mv.type + (mv.direction || ''), r.status === 201, JSON.stringify(r.data));
+    }
+    r = await call('GET', '/api/reconciliation?shift=evening', null, token);
+    check('reconciliation: devices excluded, batteries only (total + by type)',
+      r.data.expected === 176 && r.data.diff === -1 &&
+      r.data.receiptBatteries === 10 && r.data.deliveryBatteries === 60 &&
+      r.data.maintInBatteries === 5 && r.data.maintOutBatteries === 3 &&
+      r.data.openingBatteries === 224 && r.data.actual === 175 &&
+      r.data.byType.Y.opening === 20 && r.data.byType.Y.receipts === 0 &&
+      r.data.byType.Y.deliveries === 0 && r.data.byType.Y.maintIn === 0 &&
+      r.data.byType.Y.maintOut === 0 && r.data.byType.Y.expected === 20,
+      JSON.stringify(r.data));
     r = await call('DELETE', '/api/shift-starts/' + ssId, null, token);
     check('shift-start: delete', r.status === 200);
     r = await call('GET', '/api/shift-starts', null, token);
