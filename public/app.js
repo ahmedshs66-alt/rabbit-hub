@@ -27,7 +27,7 @@ const I18N = {
     editShiftStart: 'تعديل استلام بداية الشفت', shiftStartUpdated: 'اتعدل استلام بداية الشفت ✓',
     shiftStartDeleted: 'اتحذف استلام بداية الشفت ✓',
     confirmDeleteShiftStart: 'تحذف استلام بداية الشفت ده من السجل؟',
-    reconciliation: 'مطابقة الجرد', openingBatteries: 'بطاريات بداية الشفت',
+    reconciliation: 'مطابقة الجرد', openingBatteries: 'بطاريات بداية الشفت', batteriesByType: 'البطاريات بالأنواع', legacyBatteriesHint: 'السجل ده قديم بإجمالي بس من غير أنواع، صنّف البطاريات بالأنواع وانت بتعدل',
     reconReceipts: 'الاستلامات', reconDeliveries: 'التسليمات',
     reconMaintIn: 'رجع من الصيانة', reconMaintOut: 'طلع للصيانة',
     expectedStock: 'المفروض موجود', actualStock: 'الجرد الفعلي',
@@ -147,7 +147,7 @@ const I18N = {
     editShiftStart: 'Edit shift-start receipt', shiftStartUpdated: 'Shift-start receipt updated ✓',
     shiftStartDeleted: 'Shift-start receipt deleted ✓',
     confirmDeleteShiftStart: 'Delete this shift-start receipt from the log?',
-    reconciliation: 'Inventory reconciliation', openingBatteries: 'Shift-start batteries',
+    reconciliation: 'Inventory reconciliation', openingBatteries: 'Shift-start batteries', batteriesByType: 'Batteries by type', legacyBatteriesHint: 'This older record has a total only, no types; classify the batteries by type when editing',
     reconReceipts: 'Receipts', reconDeliveries: 'Deliveries',
     reconMaintIn: 'Back from maintenance', reconMaintOut: 'Sent to maintenance',
     expectedStock: 'Expected in stock', actualStock: 'Actual inventory',
@@ -306,7 +306,7 @@ function lockSaveBtn(btn) {
 
 async function api(path, opts = {}) {
   const res = await fetch('/api' + path, {
-    method: opts.method || 'GET',
+    method: opts.method || 'GET', credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json', ...(state.token ? { Authorization: 'Bearer ' + state.token } : {}) },
     body: opts.body ? JSON.stringify(opts.body) : undefined,
   });
@@ -379,12 +379,15 @@ function showSplash() {
       <button class="pill" onclick="enterApp()">${t('mainWarehouse')}</button>
     </div>`;
 }
-window.enterApp = async () => {
-  if (state.token) {
+window.enterApp = async (fromBoot = false) => {
+  // Restore session from rh_token and/or HttpOnly cookie (refresh-safe).
+  try {
     const { status, data } = await api('/me');
     if (status === 200) { state.user = data.user; state.shift = data.shift; return showHome(); }
-    logoutLocal();
-  }
+    if (status === 401) logoutLocal();
+    else if (state.token) return showSplash(); // transient error: keep session, retry by tapping
+  } catch { if (state.token) return showSplash(); }
+  if (fromBoot) return showSplash(); // no session: keep splash, tap to log in
   const { data } = await api('/health');
   if (data.needsSetup) return showSetup();
   showLogin(data.openShifts || []);
@@ -1178,6 +1181,15 @@ const KIND_STYLE = {
   handover: { color: '#00897b', label: () => t('handover') },
   'shift-start': { color: '#ef6c00', label: () => t('shiftStart') },
 };
+
+// Shift-start batteries: by type N/S/Y/C; legacy records = total only.
+function shiftStartBattText(r) {
+  if (r && r.batteries && typeof r.batteries === 'object' && sum(r.batteries) > 0) {
+    return `${countsText(r.batteries, BATT)} (${t('total')} ${fmtNum(sum(r.batteries))})`;
+  }
+  const total = r ? (r.batteryTotal != null ? r.batteryTotal : (typeof r.batteries === 'number' ? r.batteries : 0)) : 0;
+  return fmtNum(total);
+}
 function timelineItemHtml(i) {
       const st = KIND_STYLE[i.kind] || KIND_STYLE.receipt;
       const w = fmtDateTime(i.at);
@@ -1187,7 +1199,7 @@ function timelineItemHtml(i) {
       } else if (i.kind === 'handover') {
         detail = `${t('batteries')} ${fmtNum(i.batteryTotal)} · ${t('maintDevices')} ${fmtNum(i.maintDevices)} · ${t('distDevices')} ${fmtNum(i.distDevices)}${i.receiverName ? ' ← ' + esc(i.receiverName) : ''}`;
       } else if (i.kind === 'shift-start') {
-        detail = `${t('batteries')} ${fmtNum(i.batteries)} · ${t('maintDevices')} ${fmtNum(i.maintDevices)} · ${t('distDevices')} ${fmtNum(i.distDevices)}`;
+        detail = `${t('batteries')}: ${shiftStartBattText(i)} · ${t('maintDevices')} ${fmtNum(i.maintDevices)} · ${t('distDevices')} ${fmtNum(i.distDevices)}`;
       } else {
         const b = countsText(i.batteries, BATT), d = countsText(i.devices, DEV);
         detail = [b && `${t('batteries')}: ${b}`, d && `${t('devices')}: ${d}`].filter(Boolean).join(' · ');
@@ -1301,7 +1313,9 @@ async function showShiftStart(existing = null) {
     ${shiftFilterRow('shift-start')}
     <div class="card">
       <div id="form-err"></div>
-      ${numField('ss-batteries', t('batteries'), existing?.batteries)}
+      <div class="field"><label>${t('batteriesByType')} — ${t('total')} <b data-total-for="ss-batt:N,S,Y,C">${fmtNum(sum(existing?.batteries && typeof existing.batteries === 'object' ? existing.batteries : {}))}</b></label>
+      ${existing && existing.batteriesLegacy != null && !(existing.batteries && sum(existing.batteries) > 0) ? `<div class="muted">${t('legacyBatteriesHint')} (${fmtNum(existing.batteriesLegacy)})</div>` : ''}
+      ${stepperRows('ss-batt', BATT, existing?.batteries && typeof existing.batteries === 'object' ? existing.batteries : {})}</div>
       <div class="dt-row">
         ${numField('ss-maint', t('maintDevices'), existing?.maintDevices)}
         ${numField('ss-dist', t('distDevices'), existing?.distDevices)}
@@ -1316,7 +1330,7 @@ async function showShiftStart(existing = null) {
       ${records.length ? records.map((r) => {
         const w = fmtDateTime(r.createdAt);
         return `<div class="user-row"><div class="info">
-          <b>${t('batteries')} ${fmtNum(r.batteries)} · ${t('maintDevices')} ${fmtNum(r.maintDevices)} · ${t('distDevices')} ${fmtNum(r.distDevices)}</b>
+          <b>${t('batteries')}: ${shiftStartBattText(r)} · ${t('maintDevices')} ${fmtNum(r.maintDevices)} · ${t('distDevices')} ${fmtNum(r.distDevices)}</b>
           <span>${esc(r.byName)} · ${t(r.shift || 'morning')}${r.editedAt ? ' · ' + t('edited') : ''}</span>
           <span class="muted" dir="ltr">${w.date} ${w.time}</span></div>
           ${canEditRecord(r.byId) ? `<div style="display:flex;gap:8px">
@@ -1346,7 +1360,7 @@ window.saveShiftStart = async (editId = '') => {
   const unlock = lockSaveBtn($('#ss-save'));
   try {
     const body = {
-      batteries: parseInt(enDigits($('#ss-batteries').value), 10) || 0,
+      batteries: readCounts('ss-batt', BATT),
       maintDevices: parseInt(enDigits($('#ss-maint').value), 10) || 0,
       distDevices: parseInt(enDigits($('#ss-dist').value), 10) || 0,
       notes: $('#ss-notes').value.trim(),
@@ -1903,7 +1917,8 @@ function render(screen = state.screen) {
   }
 }
 setLang(state.lang);
-showSplash();
+// Refresh must not log out: restore the shift session automatically.
+(async () => { await window.enterApp(true); })();
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' })
     .then((reg) => reg.update()).catch(() => {});

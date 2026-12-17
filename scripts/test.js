@@ -594,8 +594,8 @@ async function call(method, p, body, token) {
       appJsSave.includes('if (savingHandover || handoverSaved) return'));
     const swJs = await (await fetch(BASE + '/sw.js')).text();
     const indexHtml = await (await fetch(BASE + '/')).text();
-    check('cache-busted shell (SW v12 + versioned app.js)',
-      swJs.includes('rabbit-hub-v12-') && /app\.js\?v=/.test(indexHtml) && /app\.js\?v=/.test(swJs));
+    check('cache-busted shell (SW v13 + versioned app.js)',
+      swJs.includes('rabbit-hub-v13-') && /app\.js\?v=/.test(indexHtml) && /app\.js\?v=/.test(swJs));
 
     // ----- shift filter: الكل / صباحي / مسائي / ليلي (Ahmed, 2026-12-15) -----
     // Manager token is a morning-shift session; add an evening movement via
@@ -687,16 +687,16 @@ async function call(method, p, body, token) {
     // ----- shift-start + maintenance direction + reconciliation -----
     // Evening scope so far: one receipt of 10N batteries.
     r = await call('POST', '/api/shift-starts',
-      { batteries: 223, maintDevices: 11, distDevices: 23, idempotencyKey: 'ss-test-key-0001' }, eveTok);
+      { batteries: { N: 150, S: 40, Y: 20, C: 13 }, maintDevices: 11, distDevices: 23, idempotencyKey: 'ss-test-key-0001' }, eveTok);
     check('shift-start: save opening counts', r.status === 201 &&
-      r.data.shiftStart.batteries === 223 && r.data.shiftStart.maintDevices === 11 &&
+      r.data.shiftStart.batteries.N === 150 && r.data.shiftStart.batteries.S === 40 && r.data.shiftStart.batteries.Y === 20 && r.data.shiftStart.batteries.C === 13 && r.data.shiftStart.batteryTotal === 223 && r.data.shiftStart.maintDevices === 11 &&
       r.data.shiftStart.distDevices === 23 && r.data.shiftStart.shift === 'evening', JSON.stringify(r.data));
     const ssId = r.data.shiftStart.id;
     r = await call('POST', '/api/shift-starts',
-      { batteries: 223, maintDevices: 11, distDevices: 23, idempotencyKey: 'ss-test-key-0001' }, eveTok);
+      { batteries: { N: 150, S: 40, Y: 20, C: 13 }, maintDevices: 11, distDevices: 23, idempotencyKey: 'ss-test-key-0001' }, eveTok);
     check('shift-start: idempotent replay dedupes', r.status === 201 && r.data.deduped === true && r.data.shiftStart.id === ssId);
     r = await call('POST', '/api/shift-starts',
-      { batteries: 999, maintDevices: 11, distDevices: 23, idempotencyKey: 'ss-test-key-0001' }, eveTok);
+      { batteries: { N: 999 }, maintDevices: 11, distDevices: 23, idempotencyKey: 'ss-test-key-0001' }, eveTok);
     check('shift-start: idempotency conflict rejected', r.status === 409 && r.data.error === 'idempotency_conflict');
     r = await call('POST', '/api/movements',
       { type: 'maintenance', direction: 'to', batteries: { N: 3 }, devices: {}, force: true }, eveTok);
@@ -725,13 +725,13 @@ async function call(method, p, body, token) {
     r = await call('GET', '/api/reconciliation?shift=night', null, token);
     check('reconciliation: night scope has no shift-start', r.data.status === 'no_shift_start' && r.data.opening === null, JSON.stringify(r.data));
     r = await call('PUT', '/api/shift-starts/' + ssId,
-      { batteries: 224, maintDevices: 11, distDevices: 23 }, token);
-    check('shift-start: edit opening counts', r.status === 200 && r.data.shiftStart.batteries === 224 && !!r.data.shiftStart.editedAt);
+      { batteries: { N: 151, S: 40, Y: 20, C: 13 }, maintDevices: 11, distDevices: 23 }, token);
+    check('shift-start: edit opening counts', r.status === 200 && r.data.shiftStart.batteryTotal === 224 && r.data.shiftStart.batteries.N === 151 && !!r.data.shiftStart.editedAt);
     r = await call('GET', '/api/reconciliation?shift=evening', null, token);
     check('reconciliation: edit flows into expected', r.data.expected === 176 && r.data.diff === 4, JSON.stringify(r.data));
     const logEve2 = (await call('GET', '/api/log?shift=evening', null, token)).data;
     check('log: shift-start + maintenance direction in timeline',
-      logEve2.items.some((i) => i.kind === 'shift-start' && i.id === ssId && i.batteries === 224) &&
+      logEve2.items.some((i) => i.kind === 'shift-start' && i.id === ssId && i.batteryTotal === 224 && i.batteries.N === 151) &&
       logEve2.items.some((i) => i.id === maintOutId && i.kind === 'maintenance' && i.direction === 'to'),
       JSON.stringify(logEve2.items.map((i) => [i.kind, i.direction])));
     check('receipt/delivery log scoping: evening log filters by kind+shift',
@@ -750,6 +750,17 @@ async function call(method, p, body, token) {
     check('shift-start: delete', r.status === 200);
     r = await call('GET', '/api/shift-starts', null, token);
     check('shift-start: deleted record gone from list', !r.data.shiftStarts.some((x) => x.id === ssId));
+    // Legacy numeric batteries still accepted as total-only, reconciliation uses it.
+    r = await call('POST', '/api/shift-starts',
+      { batteries: 50, maintDevices: 1, distDevices: 2, idempotencyKey: 'ss-legacy-key-01' }, eveTok);
+    const legacyId = r.data.shiftStart && r.data.shiftStart.id;
+    check('shift-start legacy: numeric total kept, types empty',
+      r.status === 201 && r.data.shiftStart.batteryTotal === 50 &&
+      r.data.shiftStart.batteriesLegacy === 50 && r.data.shiftStart.batteries.N === 0, JSON.stringify(r.data));
+    r = await call('GET', '/api/reconciliation?shift=evening', null, token);
+    check('reconciliation: legacy opening total used', r.data.openingBatteries === 50, JSON.stringify(r.data));
+    r = await call('DELETE', '/api/shift-starts/' + legacyId, null, token);
+    check('shift-start legacy: cleanup delete', r.status === 200);
     const appJsNew = await (await fetch(BASE + '/app.js')).text();
     check('new UI present (ar/en): embedded logs, shift-start, direction, reconciliation',
       appJsNew.includes('سجل الاستلامات') && appJsNew.includes('سجل التسليمات') &&
@@ -758,11 +769,22 @@ async function call(method, p, body, token) {
       appJsNew.includes('استلمت من الصيانة') && appJsNew.includes('سلّمت للصيانة') &&
       appJsNew.includes('Received from maintenance') && appJsNew.includes('Sent to maintenance') &&
       appJsNew.includes('مطابقة الجرد') && appJsNew.includes('Inventory reconciliation') &&
-      appJsNew.includes('showShiftStart') && appJsNew.includes('timelineItemHtml') &&
+      appJsNew.includes('showShiftStart') && appJsNew.includes('timelineItemHtml') && appJsNew.includes('البطاريات بالأنواع') && appJsNew.includes('Batteries by type') && appJsNew.includes("stepperRows('ss-batt', BATT") && appJsNew.includes("readCounts('ss-batt', BATT)") &&
       appJsNew.includes('if (savingShiftStart || shiftStartSaved) return'));
 
     r = await call('GET', '/api/me', null, 'bad-token');
     check('bad token rejected', r.status === 401);
+    // Session persists across refresh: /me works with cookie only, and
+    // the SPA restores automatically on load instead of forcing splash/login.
+    const cookieRes = await fetch(BASE + '/api/me', { headers: { Cookie: 'rh_session=' + token } });
+    const cookieData = await cookieRes.json();
+    check('session restore: /me via cookie only (refresh)', cookieRes.status === 200 && cookieData.ok === true);
+    const appJsBoot = await (await fetch(BASE + '/app.js')).text();
+    check('session restore: boot auto-restores, transient errors keep token',
+      appJsBoot.includes('Refresh must not log out') &&
+      appJsBoot.includes('await window.enterApp(true)') &&
+      appJsBoot.includes("credentials: 'same-origin'") &&
+      appJsBoot.includes('if (status === 401) logoutLocal()'));
   } finally {
     server.kill();
     fs.rmSync(dataDir, { recursive: true, force: true });
