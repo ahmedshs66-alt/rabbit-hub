@@ -18,6 +18,22 @@ const I18N = {
     maintenance: 'المستلم من فريق الصيانة', maintenanceD: 'أجهزة وبطاريات من الصيانة',
     inventory: 'جرد البطاريات', inventoryD: 'مشحون وغير مشحون بالأنواع',
     handover: 'تسليم الشفت', handoverD: 'تسليم الجرد للشفت اللي بعدك',
+    shiftStart: 'استلام بداية الشفت', shiftStartD: 'اللي استلمته أول الشفت',
+    receiptLog: 'سجل الاستلامات', deliveryLog: 'سجل التسليمات',
+    maintFrom: 'استلمت من الصيانة', maintTo: 'سلّمت للصيانة',
+    maintSent: 'تم التسليم لفريق الصيانة',
+    saveShiftStart: 'حفظ بداية الشفت', newShiftStart: 'استلام بداية شفت جديد',
+    shiftStartLog: 'سجل استلام بداية الشفت',
+    editShiftStart: 'تعديل استلام بداية الشفت', shiftStartUpdated: 'اتعدل استلام بداية الشفت ✓',
+    shiftStartDeleted: 'اتحذف استلام بداية الشفت ✓',
+    confirmDeleteShiftStart: 'تحذف استلام بداية الشفت ده من السجل؟',
+    reconciliation: 'مطابقة الجرد', openingBatteries: 'بطاريات بداية الشفت',
+    reconReceipts: 'الاستلامات', reconDeliveries: 'التسليمات',
+    reconMaintIn: 'رجع من الصيانة', reconMaintOut: 'طلع للصيانة',
+    expectedStock: 'المفروض موجود', actualStock: 'الجرد الفعلي',
+    matched: 'مطابق ✓', shortage: 'عجز', surplus: 'زيادة',
+    noShiftStartYet: 'سجّل استلام بداية الشفت الأول عشان المطابقة تتحسب',
+    noInventoryForRecon: 'اعمل جرد بطاريات عشان المطابقة تظهر',
     log: 'سجل الشفت', logD: 'كل الحركات في خط زمني',
     reports: 'التقارير', reportsD: 'تقارير وإحصائيات بالفترة',
     dashboard: 'الأرقام الحالية', dashboardD: 'ملخص شغل النهاردة',
@@ -122,6 +138,22 @@ const I18N = {
     maintenance: 'From maintenance team', maintenanceD: 'Devices & batteries from maintenance',
     inventory: 'Battery inventory', inventoryD: 'Charged & uncharged by type',
     handover: 'Shift handover', handoverD: 'Hand inventory to next shift',
+    shiftStart: 'Shift-start receipt', shiftStartD: 'What you received at shift start',
+    receiptLog: 'Receipts log', deliveryLog: 'Deliveries log',
+    maintFrom: 'Received from maintenance', maintTo: 'Sent to maintenance',
+    maintSent: 'Sent to maintenance team',
+    saveShiftStart: 'Save shift start', newShiftStart: 'New shift-start receipt',
+    shiftStartLog: 'Shift-start log',
+    editShiftStart: 'Edit shift-start receipt', shiftStartUpdated: 'Shift-start receipt updated ✓',
+    shiftStartDeleted: 'Shift-start receipt deleted ✓',
+    confirmDeleteShiftStart: 'Delete this shift-start receipt from the log?',
+    reconciliation: 'Inventory reconciliation', openingBatteries: 'Shift-start batteries',
+    reconReceipts: 'Receipts', reconDeliveries: 'Deliveries',
+    reconMaintIn: 'Back from maintenance', reconMaintOut: 'Sent to maintenance',
+    expectedStock: 'Expected in stock', actualStock: 'Actual inventory',
+    matched: 'Matched ✓', shortage: 'Shortage', surplus: 'Surplus',
+    noShiftStartYet: 'Record the shift-start receipt first so reconciliation can be calculated',
+    noInventoryForRecon: 'Do a battery inventory so reconciliation can show',
     log: 'Shift log', logD: 'All movements on a timeline',
     reports: 'Reports', reportsD: 'Reports & analytics by period',
     dashboard: 'Current numbers', dashboardD: "Today's work summary",
@@ -324,6 +356,7 @@ const ICONS = {
   swap: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h13"/><path d="m13 3 4 4-4 4"/><path d="M20 17H7"/><path d="m11 13-4 4 4 4"/></svg>',
   list: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1.4" fill="currentColor"/><circle cx="4" cy="12" r="1.4" fill="currentColor"/><circle cx="4" cy="18" r="1.4" fill="currentColor"/></svg>',
   chart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg>',
+  sunrise: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v4"/><path d="m6.5 6.5 2 2M17.5 6.5l-2 2"/><path d="M5 17a7 7 0 0 1 14 0"/><path d="M2 21h20"/></svg>',
   gauge: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 14a8 8 0 1 1 16 0"/><path d="M12 14l4-4"/><path d="M2 20h20"/></svg>',
 };
 
@@ -454,6 +487,7 @@ const SECTIONS = [
   { key: 'delivery', title: 'deliveries', desc: 'deliveriesD', color: '#7c4dff', icon: 'delivery' },
   { key: 'maintenance', title: 'maintenance', desc: 'maintenanceD', color: '#0097a7', icon: 'wrench' },
   { key: 'inventory', title: 'inventory', desc: 'inventoryD', color: '#f28c00', icon: 'clipboard' },
+  { key: 'shift-start', title: 'shiftStart', desc: 'shiftStartD', color: '#ef6c00', icon: 'sunrise' },
   { key: 'handover', title: 'handover', desc: 'handoverD', color: '#00897b', icon: 'swap' },
   { key: 'log', title: 'log', desc: 'logD', color: '#43a047', icon: 'list' },
   { key: 'reports', title: 'reports', desc: 'reportsD', color: '#1e88e5', icon: 'chart' },
@@ -658,8 +692,9 @@ window.updateTotals = () => {
 };
 
 // ---------------- movements ----------------
-function movementMessage(type, batteries, devices) {
-  const head = type === 'receipt' ? t('received') : type === 'delivery' ? t('delivered') : t('maintReceived');
+function movementMessage(type, batteries, devices, direction) {
+  const head = type === 'receipt' ? t('received') : type === 'delivery' ? t('delivered')
+    : direction === 'to' ? t('maintSent') : t('maintReceived');
   const lines = [head];
   const b = countsText(batteries, BATT), d = countsText(devices, DEV);
   if (b) lines.push(`${t('batteries')}: ${b}`);
@@ -683,17 +718,34 @@ window.copyText = copyText;
 let movementIdemKey = newIdemKey();
 let savingMovement = false;
 let movementSaved = false; // one-shot: true once this form saved successfully
-function showMovement(type, existing = null) {
+let maintDirection = 'from';
+async function showMovement(type, existing = null) {
   state.screen = type;
   movementIdemKey = newIdemKey();
   savingMovement = false;
   movementSaved = false;
   const sec = SECTIONS.find((s) => s.key === type);
   const editId = existing?.id || '';
+  maintDirection = existing?.direction === 'to' ? 'to' : 'from';
+  // Embedded log (Ahmed, 2026-12-17): receipts/deliveries log inside its
+  // own screen, same scope as سجل الشفت (shift filter, default current).
+  let embeddedLog = '';
+  if (!existing && (type === 'receipt' || type === 'delivery')) {
+    const { data } = await api('/log?shift=' + currentShiftFilter());
+    const items = (data.items || []).filter((i) => i.kind === type);
+    window._logItems = items;
+    embeddedLog = `<div class="card"><h3>${t(type === 'receipt' ? 'receiptLog' : 'deliveryLog')}</h3>
+      ${items.length ? `<div class="timeline">${items.map(timelineItemHtml).join('')}</div>`
+        : `<div class="muted">${t('noData')}</div>`}</div>`;
+  }
   shell(`
     ${backRow(existing ? t('editMovement') + ' — ' + t(sec.title) : t(sec.title), existing ? 'log' : 'home')}
     <div class="card">
       <div id="form-err"></div>
+      ${type === 'maintenance' ? `<div class="seg">
+        <button id="mv-dir-from" class="${maintDirection === 'from' ? 'on' : ''}" onclick="setMaintDirection('from')">${t('maintFrom')}</button>
+        <button id="mv-dir-to" class="${maintDirection === 'to' ? 'on' : ''}" onclick="setMaintDirection('to')">${t('maintTo')}</button>
+      </div>` : ''}
       ${type !== 'maintenance' ? `<div class="field"><label>${t('area')}</label>
         <div class="select-box"><select id="mv-area" onchange="applyAreaBatteries()">${AREAS.map((a) => `<option${existing?.area === a ? ' selected' : ''}>${a}</option>`).join('')}</select></div></div>` : ''}
       <h3>${t('batteries')}</h3>
@@ -705,7 +757,8 @@ function showMovement(type, existing = null) {
       <div class="field"><label>${t('notes')}</label><input id="mv-notes" value="${esc(existing?.notes || '')}"></div>
       <button class="btn" id="mv-save" onclick="saveMovement('${type}',false,'${editId}')">${existing ? t('saveChanges') : t('save')}</button>
       <div id="mv-done"></div>
-    </div>`);
+    </div>
+    ${embeddedLog}`);
   applyAreaBatteries();
   updateTotals();
 }
@@ -732,6 +785,11 @@ window.applyAreaBatteries = () => {
   updateTotals();
 };
 window.showMovement = showMovement;
+window.setMaintDirection = (dir) => {
+  maintDirection = dir;
+  $('#mv-dir-from')?.classList.toggle('on', dir === 'from');
+  $('#mv-dir-to')?.classList.toggle('on', dir === 'to');
+};
 window.editMovement = (id) => {
   const item = (window._logItems || []).find((i) => i.id === id);
   if (item) showMovement(item.kind, item);
@@ -747,6 +805,7 @@ window.saveMovement = async (type, force, editId = '') => {
   try {
     const body = {
       type, force, idempotencyKey: movementIdemKey,
+      direction: type === 'maintenance' ? maintDirection : undefined,
       area: $('#mv-area')?.value,
       batteries: readCounts('mv-b', BATT),
       devices: readCounts('mv-d', DEV),
@@ -771,7 +830,7 @@ window.saveMovement = async (type, force, editId = '') => {
     $('#form-err').innerHTML = '';
     const saveBtn = $('#mv-save');
     if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = '✓ ' + t('saved'); saveBtn.style.background = '#1b8a3c'; }
-    const msg = movementMessage(type, body.batteries, body.devices);
+    const msg = movementMessage(type, body.batteries, body.devices, body.direction);
     const mvId = data.movement.id;
     // Area WhatsApp group (Ahmed, 2026-12-15): if the manager saved a link
     // for this area, notify copies the message and opens that group.
@@ -1114,20 +1173,12 @@ window.rejectHandover = async (id, btn) => {
 const KIND_STYLE = {
   receipt: { color: '#009650', label: () => t('receipt') },
   delivery: { color: '#7c4dff', label: () => t('delivery') },
-  maintenance: { color: '#0097a7', label: () => t('maintenance') },
+  maintenance: { color: '#0097a7', label: (i) => i && i.direction === 'to' ? t('maintTo') : t('maintFrom') },
   inventory: { color: '#f28c00', label: () => t('inventory') },
   handover: { color: '#00897b', label: () => t('handover') },
+  'shift-start': { color: '#ef6c00', label: () => t('shiftStart') },
 };
-async function showLog() {
-  state.screen = 'log';
-  shell(`${backRow(t('log'))}<div class="card muted">…</div>`);
-  const { data } = await api('/log?shift=' + currentShiftFilter());
-  const items = data.items || [];
-  window._logItems = items;
-  shell(`
-    ${backRow(t('log'))}
-    ${shiftFilterRow('log')}
-    ${items.length ? `<div class="timeline">${items.map((i) => {
+function timelineItemHtml(i) {
       const st = KIND_STYLE[i.kind] || KIND_STYLE.receipt;
       const w = fmtDateTime(i.at);
       let detail = '';
@@ -1135,6 +1186,8 @@ async function showLog() {
         detail = `${t('total')} ${fmtNum(i.total)} · ${t('charged')} ${fmtNum(sum(i.charged))} · ${t('uncharged')} ${fmtNum(sum(i.uncharged))}`;
       } else if (i.kind === 'handover') {
         detail = `${t('batteries')} ${fmtNum(i.batteryTotal)} · ${t('maintDevices')} ${fmtNum(i.maintDevices)} · ${t('distDevices')} ${fmtNum(i.distDevices)}${i.receiverName ? ' ← ' + esc(i.receiverName) : ''}`;
+      } else if (i.kind === 'shift-start') {
+        detail = `${t('batteries')} ${fmtNum(i.batteries)} · ${t('maintDevices')} ${fmtNum(i.maintDevices)} · ${t('distDevices')} ${fmtNum(i.distDevices)}`;
       } else {
         const b = countsText(i.batteries, BATT), d = countsText(i.devices, DEV);
         detail = [b && `${t('batteries')}: ${b}`, d && `${t('devices')}: ${d}`].filter(Boolean).join(' · ');
@@ -1142,8 +1195,8 @@ async function showLog() {
       return `<div class="tl-item">
         <span class="tl-dot" style="background:${st.color}"></span>
         <div class="tl-card">
-          <span class="kind" style="background:${st.color}22;color:${st.color}">${st.label()}</span>
-          ${i.area ? `<b class="area">${esc(i.area)}</b>` : ''}
+          <span class="kind" style="background:${st.color}22;color:${st.color}">${st.label(i)}</span>
+          ${i.area && i.kind !== 'maintenance' ? `<b class="area">${esc(i.area)}</b>` : ''}
           <div class="detail">${detail}</div>
           ${i.kind === 'handover' ? `<div style="margin-top:6px">${handoverStatusChip(i)}</div>` : ''}
           ${i.notes ? `<div class="muted">${esc(i.notes)}</div>` : ''}
@@ -1169,8 +1222,23 @@ async function showLog() {
                 <button class="small-btn" onclick="editHandover('${i.id}')">✎ ${t('edit')}</button>
                 <button class="small-btn danger" onclick="deleteHandover('${i.id}', this)">🗑 ${t('deleteMovement')}</button>
               </div>` : ''}
+          ${i.kind === 'shift-start' && canEditRecord(i.byId)
+            ? `<div style="margin-top:8px;display:flex;gap:8px">
+                <button class="small-btn" onclick="editShiftStart('${i.id}')">✎ ${t('edit')}</button>
+                <button class="small-btn danger" onclick="deleteShiftStart('${i.id}', this)">🗑 ${t('deleteMovement')}</button>
+              </div>` : ''}
         </div></div>`;
-    }).join('')}</div>` : `<div class="card muted">${t('noData')}</div>`}`);
+}
+async function showLog() {
+  state.screen = 'log';
+  shell(`${backRow(t('log'))}<div class="card muted">…</div>`);
+  const { data } = await api('/log?shift=' + currentShiftFilter());
+  const items = data.items || [];
+  window._logItems = items;
+  shell(`
+    ${backRow(t('log'))}
+    ${shiftFilterRow('log')}
+    ${items.length ? `<div class="timeline">${items.map(timelineItemHtml).join('')}</div>` : `<div class="card muted">${t('noData')}</div>`}`);
 }
 
 window.deleteMovement = async (id, btn) => {
@@ -1183,7 +1251,126 @@ window.deleteMovement = async (id, btn) => {
     return;
   }
   toast(t('movementDeleted'));
-  showLog();
+  if (state.screen === 'receipt' || state.screen === 'delivery') showMovement(state.screen);
+  else showLog();
+};
+
+
+// ---------------- shift start + reconciliation ----------------
+let shiftStartIdemKey = newIdemKey();
+let savingShiftStart = false;
+let shiftStartSaved = false; // one-shot, same as movements
+function reconciliationHtml(r) {
+  if (!r || !r.ok) return '';
+  const row = (label, val, sign = '') => `<div class="user-row"><div class="info"><b>${label}</b></div><b dir="ltr">${sign}${fmtNum(val)}</b></div>`;
+  let verdict;
+  if (r.status === 'no_shift_start') verdict = `<div class="muted">${t('noShiftStartYet')}</div>`;
+  else if (r.status === 'no_inventory') verdict = `<div class="muted">${t('noInventoryForRecon')}</div>`;
+  else if (r.status === 'matched') verdict = `<div class="ok">✓ ${t('matched')}</div>`;
+  else if (r.status === 'shortage') verdict = `<div class="err">${t('shortage')} ${fmtNum(Math.abs(r.diff))}</div>`;
+  else verdict = `<div class="err">${t('surplus')} ${fmtNum(Math.abs(r.diff))}</div>`;
+  return `<div class="card">
+    <h3>${t('reconciliation')} — ${r.shift === 'all' ? t('allShifts') : t(r.shift)}</h3>
+    ${row(t('openingBatteries'), r.openingBatteries)}
+    ${row(t('reconReceipts'), r.receiptBatteries, '+')}
+    ${row(t('reconMaintIn'), r.maintInBatteries, '+')}
+    ${row(t('reconDeliveries'), r.deliveryBatteries, '−')}
+    ${row(t('reconMaintOut'), r.maintOutBatteries, '−')}
+    ${row(t('expectedStock'), r.expected)}
+    ${r.actual !== null ? row(t('actualStock'), r.actual) : ''}
+    <div style="margin-top:10px">${verdict}</div>
+  </div>`;
+}
+async function showShiftStart(existing = null) {
+  state.screen = 'shift-start';
+  shiftStartIdemKey = newIdemKey();
+  savingShiftStart = false;
+  shiftStartSaved = false;
+  shell(`${backRow(existing ? t('editShiftStart') : t('shiftStart'))}<div class="card muted">…</div>`);
+  const [listRes, reconRes] = await Promise.all([
+    api('/shift-starts'), api('/reconciliation?shift=' + currentShiftFilter()),
+  ]);
+  const records = listRes.data.shiftStarts || [];
+  window._shiftStartItems = records;
+  const editId = existing?.id || '';
+  const numField = (id, label, val) => `<div class="field"><label>${label}</label>
+    <input id="${id}" type="text" inputmode="numeric" value="${fmtNum(val || 0)}" dir="ltr" style="text-align:center"
+      oninput="this.value=window.enDigits(this.value).replace(/[^0-9]/g,'')"></div>`;
+  shell(`
+    ${backRow(existing ? t('editShiftStart') : t('shiftStart'))}
+    ${shiftFilterRow('shift-start')}
+    <div class="card">
+      <div id="form-err"></div>
+      ${numField('ss-batteries', t('batteries'), existing?.batteries)}
+      <div class="dt-row">
+        ${numField('ss-maint', t('maintDevices'), existing?.maintDevices)}
+        ${numField('ss-dist', t('distDevices'), existing?.distDevices)}
+      </div>
+      <div class="field"><label>${t('notes')}</label><input id="ss-notes" value="${esc(existing?.notes || '')}"></div>
+      <button class="btn" id="ss-save" onclick="saveShiftStart('${editId}')">${existing ? t('saveChanges') : t('saveShiftStart')}</button>
+      <div id="ss-done"></div>
+    </div>
+    ${reconciliationHtml(reconRes.data)}
+    <div class="card">
+      <h3>${t('shiftStartLog')}</h3>
+      ${records.length ? records.map((r) => {
+        const w = fmtDateTime(r.createdAt);
+        return `<div class="user-row"><div class="info">
+          <b>${t('batteries')} ${fmtNum(r.batteries)} · ${t('maintDevices')} ${fmtNum(r.maintDevices)} · ${t('distDevices')} ${fmtNum(r.distDevices)}</b>
+          <span>${esc(r.byName)} · ${t(r.shift || 'morning')}${r.editedAt ? ' · ' + t('edited') : ''}</span>
+          <span class="muted" dir="ltr">${w.date} ${w.time}</span></div>
+          ${canEditRecord(r.byId) ? `<div style="display:flex;gap:8px">
+            <button class="small-btn" onclick="editShiftStart('${r.id}')">✎ ${t('edit')}</button>
+            <button class="small-btn danger" onclick="deleteShiftStart('${r.id}', this)">🗑 ${t('deleteMovement')}</button>
+          </div>` : ''}</div>`;
+      }).join('') : `<div class="muted">${t('noData')}</div>`}
+    </div>`);
+}
+window.showShiftStart = showShiftStart;
+window.editShiftStart = (id) => {
+  const item = (window._shiftStartItems || []).find((r) => r.id === id) ||
+    (window._logItems || []).find((i) => i.id === id);
+  if (item) showShiftStart(item);
+};
+window.deleteShiftStart = async (id, btn) => {
+  if (!(await askConfirm(t('confirmDeleteShiftStart')))) return;
+  if (btn) btn.disabled = true;
+  const { status, data } = await api('/shift-starts/' + id, { method: 'DELETE' });
+  if (status !== 200) { if (btn) btn.disabled = false; toast(errText(data)); return; }
+  toast(t('shiftStartDeleted'));
+  if (state.screen === 'log') showLog(); else showShiftStart();
+};
+window.saveShiftStart = async (editId = '') => {
+  if (savingShiftStart || shiftStartSaved) return;
+  savingShiftStart = true;
+  const unlock = lockSaveBtn($('#ss-save'));
+  try {
+    const body = {
+      batteries: parseInt(enDigits($('#ss-batteries').value), 10) || 0,
+      maintDevices: parseInt(enDigits($('#ss-maint').value), 10) || 0,
+      distDevices: parseInt(enDigits($('#ss-dist').value), 10) || 0,
+      notes: $('#ss-notes').value.trim(),
+      idempotencyKey: shiftStartIdemKey,
+    };
+    const { status, data } = editId
+      ? await api('/shift-starts/' + editId, { method: 'PUT', body })
+      : await api('/shift-starts', { method: 'POST', body });
+    if (status !== (editId ? 200 : 201)) {
+      if (data.error === 'idempotency_conflict') shiftStartIdemKey = newIdemKey();
+      $('#form-err').innerHTML = `<div class="err">${errText(data)}</div>`;
+      return;
+    }
+    shiftStartSaved = true; // one-shot form; key kept so any replay dedupes
+    const btn = $('#ss-save');
+    if (btn) { btn.disabled = true; btn.textContent = '✓ ' + t('saved'); btn.style.background = '#1b8a3c'; }
+    $('#ss-done').innerHTML = `
+      <div class="ok">${editId ? t('shiftStartUpdated') : t('saved')}</div>
+      <button class="btn secondary" onclick="showShiftStart()">${editId ? t('shiftStartLog') : t('newShiftStart')}</button>`;
+    $('#ss-done').scrollIntoView({ behavior: 'smooth' });
+  } finally {
+    savingShiftStart = false;
+    if (!shiftStartSaved) unlock();
+  }
 };
 
 // ---------------- dashboard ----------------
@@ -1702,6 +1889,7 @@ function render(screen = state.screen) {
     case 'receipt': case 'delivery': case 'maintenance': return showMovement(screen);
     case 'inventory': return showInventory();
     case 'handover': return showHandover();
+    case 'shift-start': return showShiftStart();
     case 'log': return showLog();
     case 'reports': return showReports();
     case 'dashboard': return showDashboard();

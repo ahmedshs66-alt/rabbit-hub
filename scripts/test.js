@@ -594,8 +594,8 @@ async function call(method, p, body, token) {
       appJsSave.includes('if (savingHandover || handoverSaved) return'));
     const swJs = await (await fetch(BASE + '/sw.js')).text();
     const indexHtml = await (await fetch(BASE + '/')).text();
-    check('cache-busted shell (SW v11 + versioned app.js)',
-      swJs.includes('rabbit-hub-v11-') && /app\.js\?v=/.test(indexHtml) && /app\.js\?v=/.test(swJs));
+    check('cache-busted shell (SW v12 + versioned app.js)',
+      swJs.includes('rabbit-hub-v12-') && /app\.js\?v=/.test(indexHtml) && /app\.js\?v=/.test(swJs));
 
     // ----- shift filter: الكل / صباحي / مسائي / ليلي (Ahmed, 2026-12-15) -----
     // Manager token is a morning-shift session; add an evening movement via
@@ -682,6 +682,84 @@ async function call(method, p, body, token) {
       appJsWa.includes('تبليغ على جروب المخزن') && appJsWa.includes('notifyGroup') &&
       appJsWa.includes('showWhatsappGroups') && appJsWa.includes('_lastGroupLink') &&
       appJsWa.includes('pasteInGroup'));
+
+
+    // ----- shift-start + maintenance direction + reconciliation -----
+    // Evening scope so far: one receipt of 10N batteries.
+    r = await call('POST', '/api/shift-starts',
+      { batteries: 223, maintDevices: 11, distDevices: 23, idempotencyKey: 'ss-test-key-0001' }, eveTok);
+    check('shift-start: save opening counts', r.status === 201 &&
+      r.data.shiftStart.batteries === 223 && r.data.shiftStart.maintDevices === 11 &&
+      r.data.shiftStart.distDevices === 23 && r.data.shiftStart.shift === 'evening', JSON.stringify(r.data));
+    const ssId = r.data.shiftStart.id;
+    r = await call('POST', '/api/shift-starts',
+      { batteries: 223, maintDevices: 11, distDevices: 23, idempotencyKey: 'ss-test-key-0001' }, eveTok);
+    check('shift-start: idempotent replay dedupes', r.status === 201 && r.data.deduped === true && r.data.shiftStart.id === ssId);
+    r = await call('POST', '/api/shift-starts',
+      { batteries: 999, maintDevices: 11, distDevices: 23, idempotencyKey: 'ss-test-key-0001' }, eveTok);
+    check('shift-start: idempotency conflict rejected', r.status === 409 && r.data.error === 'idempotency_conflict');
+    r = await call('POST', '/api/movements',
+      { type: 'maintenance', direction: 'to', batteries: { N: 3 }, devices: {}, force: true }, eveTok);
+    check('maintenance direction: sent TO maintenance stored', r.status === 201 && r.data.movement.direction === 'to', JSON.stringify(r.data));
+    const maintOutId = r.data.movement.id;
+    r = await call('POST', '/api/movements',
+      { type: 'maintenance', direction: 'from', batteries: { N: 5 }, devices: {}, force: true }, eveTok);
+    check('maintenance direction: received FROM maintenance stored', r.status === 201 && r.data.movement.direction === 'from');
+    r = await call('POST', '/api/movements',
+      { type: 'delivery', area: 'المقطم', batteries: { N: 60 }, devices: {}, force: true }, eveTok);
+    check('reconciliation setup: evening delivery 60N', r.status === 201);
+    // expected = 223 opening + 10 receipts + 5 from maint − 60 deliveries − 3 to maint = 175
+    r = await call('POST', '/api/inventory', { charged: { N: 175 }, uncharged: {} }, eveTok);
+    check('reconciliation setup: inventory 175', r.status === 201 && r.data.inventory.total === 175);
+    r = await call('GET', '/api/reconciliation?shift=evening', null, token);
+    check('reconciliation: matched (مطابق)', r.data.status === 'matched' && r.data.expected === 175 &&
+      r.data.actual === 175 && r.data.diff === 0 && r.data.openingBatteries === 223 &&
+      r.data.receiptBatteries === 10 && r.data.maintInBatteries === 5 &&
+      r.data.deliveryBatteries === 60 && r.data.maintOutBatteries === 3, JSON.stringify(r.data));
+    r = await call('POST', '/api/inventory', { charged: { N: 170 }, uncharged: {} }, eveTok);
+    r = await call('GET', '/api/reconciliation?shift=evening', null, token);
+    check('reconciliation: shortage (عجز 5)', r.data.status === 'shortage' && r.data.diff === -5, JSON.stringify(r.data));
+    r = await call('POST', '/api/inventory', { charged: { N: 180 }, uncharged: {} }, eveTok);
+    r = await call('GET', '/api/reconciliation?shift=evening', null, token);
+    check('reconciliation: surplus (زيادة 5)', r.data.status === 'surplus' && r.data.diff === 5, JSON.stringify(r.data));
+    r = await call('GET', '/api/reconciliation?shift=night', null, token);
+    check('reconciliation: night scope has no shift-start', r.data.status === 'no_shift_start' && r.data.opening === null, JSON.stringify(r.data));
+    r = await call('PUT', '/api/shift-starts/' + ssId,
+      { batteries: 224, maintDevices: 11, distDevices: 23 }, token);
+    check('shift-start: edit opening counts', r.status === 200 && r.data.shiftStart.batteries === 224 && !!r.data.shiftStart.editedAt);
+    r = await call('GET', '/api/reconciliation?shift=evening', null, token);
+    check('reconciliation: edit flows into expected', r.data.expected === 176 && r.data.diff === 4, JSON.stringify(r.data));
+    const logEve2 = (await call('GET', '/api/log?shift=evening', null, token)).data;
+    check('log: shift-start + maintenance direction in timeline',
+      logEve2.items.some((i) => i.kind === 'shift-start' && i.id === ssId && i.batteries === 224) &&
+      logEve2.items.some((i) => i.id === maintOutId && i.kind === 'maintenance' && i.direction === 'to'),
+      JSON.stringify(logEve2.items.map((i) => [i.kind, i.direction])));
+    check('receipt/delivery log scoping: evening log filters by kind+shift',
+      logEve2.items.filter((i) => i.kind === 'receipt').every((i) => i.shift === 'evening') &&
+      logEve2.items.filter((i) => i.kind === 'delivery').every((i) => i.shift === 'evening') &&
+      logEve2.items.some((i) => i.kind === 'receipt') && logEve2.items.some((i) => i.kind === 'delivery'));
+    const dashEve2 = (await call('GET', '/api/dashboard?shift=evening', null, token)).data;
+    check('dashboard: maintenance from/to split, maintenance stays received-from',
+      dashEve2.maintenance === 5 && dashEve2.maintenanceOut === 3 &&
+      dashEve2.maintenanceOutBatteries === 3, JSON.stringify(dashEve2));
+    r = await call('GET', `/api/report?from=${from}&to=${new Date(Date.now() + 3600e3).toISOString()}&type=maintenance&movement=batteries`, null, token);
+    check('report: maintenance out summary separate',
+      r.data.summary.maintenanceOutBatteries.N >= 3 && r.data.summary.maintenanceOutTotal >= 3,
+      JSON.stringify(r.data.summary));
+    r = await call('DELETE', '/api/shift-starts/' + ssId, null, token);
+    check('shift-start: delete', r.status === 200);
+    r = await call('GET', '/api/shift-starts', null, token);
+    check('shift-start: deleted record gone from list', !r.data.shiftStarts.some((x) => x.id === ssId));
+    const appJsNew = await (await fetch(BASE + '/app.js')).text();
+    check('new UI present (ar/en): embedded logs, shift-start, direction, reconciliation',
+      appJsNew.includes('سجل الاستلامات') && appJsNew.includes('سجل التسليمات') &&
+      appJsNew.includes('Receipts log') && appJsNew.includes('Deliveries log') &&
+      appJsNew.includes('استلام بداية الشفت') && appJsNew.includes('Shift-start receipt') &&
+      appJsNew.includes('استلمت من الصيانة') && appJsNew.includes('سلّمت للصيانة') &&
+      appJsNew.includes('Received from maintenance') && appJsNew.includes('Sent to maintenance') &&
+      appJsNew.includes('مطابقة الجرد') && appJsNew.includes('Inventory reconciliation') &&
+      appJsNew.includes('showShiftStart') && appJsNew.includes('timelineItemHtml') &&
+      appJsNew.includes('if (savingShiftStart || shiftStartSaved) return'));
 
     r = await call('GET', '/api/me', null, 'bad-token');
     check('bad token rejected', r.status === 401);
