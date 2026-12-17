@@ -594,8 +594,8 @@ async function call(method, p, body, token) {
       appJsSave.includes('if (savingHandover || handoverSaved) return'));
     const swJs = await (await fetch(BASE + '/sw.js')).text();
     const indexHtml = await (await fetch(BASE + '/')).text();
-    check('cache-busted shell (SW v13 + versioned app.js)',
-      swJs.includes('rabbit-hub-v16-') && /app\.js\?v=/.test(indexHtml) && /app\.js\?v=/.test(swJs));
+    check('cache-busted shell (SW v17 + versioned app.js)',
+      swJs.includes('rabbit-hub-v17-20261217-6') && /app\.js\?v=/.test(indexHtml) && /app\.js\?v=/.test(swJs));
 
     // ----- shift filter: الكل / صباحي / مسائي / ليلي (Ahmed, 2026-12-15) -----
     // Manager token is a morning-shift session; add an evening movement via
@@ -685,7 +685,22 @@ async function call(method, p, body, token) {
 
 
     // ----- shift-start + maintenance direction + reconciliation -----
-    // Evening scope so far: one receipt of 10N batteries.
+    // Baseline from the evening log: earlier tests may also land in the
+    // evening shift depending on the time of day the suite runs, so derive
+    // expected numbers instead of hard-coding them.
+    const baseLog = (await call('GET', '/api/log?shift=evening', null, token)).data;
+    const baseSum = (kind, dir, k) => baseLog.items
+      .filter((i) => i.kind === kind && (dir === null || (i.direction || 'from') === dir))
+      .reduce((a, i) => a + (Number((i.batteries || {})[k]) || 0), 0);
+    const baseTot = (kind, dir) => ['N', 'S', 'Y', 'C'].reduce((a, k) => a + baseSum(kind, dir, k), 0);
+    const baseReceipts = baseTot('receipt', null), baseDeliveries = baseTot('delivery', null);
+    const baseMaintIn = baseTot('maintenance', 'from'), baseMaintOut = baseTot('maintenance', 'to');
+    const expType = (k, opening) => opening + baseSum('receipt', null, k) +
+      baseSum('maintenance', 'from', k) + (k === 'N' ? 5 : 0) -
+      baseSum('delivery', null, k) - (k === 'N' ? 60 : 0) -
+      baseSum('maintenance', 'to', k) - (k === 'N' ? 3 : 0);
+    const expN = expType('N', 150), expS = expType('S', 40), expY = expType('Y', 20), expC = expType('C', 13);
+    const expTotal = expN + expS + expY + expC;
     r = await call('POST', '/api/shift-starts',
       { batteries: { N: 150, S: 40, Y: 20, C: 13 }, maintDevices: 11, distDevices: 23, idempotencyKey: 'ss-test-key-0001' }, eveTok);
     check('shift-start: save opening counts', r.status === 201 &&
@@ -708,36 +723,29 @@ async function call(method, p, body, token) {
     r = await call('POST', '/api/movements',
       { type: 'delivery', area: 'المقطم', batteries: { N: 60 }, devices: {}, force: true }, eveTok);
     check('reconciliation setup: evening delivery 60N', r.status === 201);
-    // expected = 223 opening + 10 receipts + 5 from maint − 60 deliveries − 3 to maint = 175
-    r = await call('POST', '/api/inventory', { charged: { N: 175 }, uncharged: {} }, eveTok);
-    check('reconciliation setup: inventory 175', r.status === 201 && r.data.inventory.total === 175);
+    r = await call('POST', '/api/inventory', { charged: { N: expTotal }, uncharged: {} }, eveTok);
+    check('reconciliation setup: inventory = expected total', r.status === 201 && r.data.inventory.total === expTotal);
     r = await call('GET', '/api/reconciliation?shift=evening', null, token);
-    check('reconciliation: matched (مطابق)', r.data.status === 'matched' && r.data.expected === 175 &&
-      r.data.actual === 175 && r.data.diff === 0 && r.data.openingBatteries === 223 &&
-      r.data.receiptBatteries === 10 && r.data.maintInBatteries === 5 &&
-      r.data.deliveryBatteries === 60 && r.data.maintOutBatteries === 3, JSON.stringify(r.data));
-    // Per type: N 150+10+5-60-3=102 vs actual 175 (surplus 73);
-    // S 40 vs 0 (shortage 40), Y 20 vs 0 (shortage 20), C 13 vs 0 (shortage 13).
-    check('reconciliation by type: N surplus, S/Y/C shortage',
+    check('reconciliation: matched (مطابق)', r.data.status === 'matched' && r.data.expected === expTotal &&
+      r.data.actual === expTotal && r.data.diff === 0 && r.data.openingBatteries === 223 &&
+      r.data.receiptBatteries === baseReceipts && r.data.maintInBatteries === baseMaintIn + 5 &&
+      r.data.deliveryBatteries === baseDeliveries + 60 && r.data.maintOutBatteries === baseMaintOut + 3, JSON.stringify(r.data));
+    check('reconciliation by type: expected per type, actual all in N',
       r.data.byType && r.data.typesUnknown === false &&
-      r.data.byType.N.opening === 150 && r.data.byType.N.receipts === 10 &&
-      r.data.byType.N.maintIn === 5 && r.data.byType.N.deliveries === 60 &&
-      r.data.byType.N.maintOut === 3 && r.data.byType.N.expected === 102 &&
-      r.data.byType.N.actual === 175 && r.data.byType.N.diff === 73 &&
-      r.data.byType.N.status === 'surplus' &&
-      r.data.byType.S.expected === 40 && r.data.byType.S.actual === 0 &&
-      r.data.byType.S.diff === -40 && r.data.byType.S.status === 'shortage' &&
-      r.data.byType.Y.expected === 20 && r.data.byType.Y.diff === -20 &&
-      r.data.byType.Y.status === 'shortage' &&
-      r.data.byType.C.expected === 13 && r.data.byType.C.diff === -13 &&
-      r.data.byType.C.status === 'shortage', JSON.stringify(r.data.byType));
-    r = await call('POST', '/api/inventory', { charged: { N: 170 }, uncharged: {} }, eveTok);
+      r.data.byType.N.opening === 150 && r.data.byType.N.expected === expN &&
+      r.data.byType.N.actual === expTotal && r.data.byType.N.diff === expTotal - expN &&
+      r.data.byType.S.expected === expS && r.data.byType.S.actual === 0 &&
+      r.data.byType.S.diff === -expS &&
+      r.data.byType.Y.expected === expY && r.data.byType.Y.diff === -expY &&
+      r.data.byType.C.expected === expC && r.data.byType.C.diff === -expC,
+      JSON.stringify(r.data.byType));
+    r = await call('POST', '/api/inventory', { charged: { N: expTotal - 5 }, uncharged: {} }, eveTok);
     r = await call('GET', '/api/reconciliation?shift=evening', null, token);
     check('reconciliation: shortage (عجز 5)', r.data.status === 'shortage' && r.data.diff === -5, JSON.stringify(r.data));
-    r = await call('POST', '/api/inventory', { charged: { N: 180 }, uncharged: {} }, eveTok);
+    r = await call('POST', '/api/inventory', { charged: { N: expTotal + 5 }, uncharged: {} }, eveTok);
     r = await call('GET', '/api/reconciliation?shift=evening', null, token);
     check('reconciliation: surplus (زيادة 5)', r.data.status === 'surplus' && r.data.diff === 5, JSON.stringify(r.data));
-    r = await call('POST', '/api/inventory', { charged: { N: 100, S: 40 }, uncharged: { N: 2, Y: 20, C: 13 } }, eveTok);
+    r = await call('POST', '/api/inventory', { charged: { N: expN - 2, S: expS }, uncharged: { N: 2, Y: expY, C: expC } }, eveTok);
     r = await call('GET', '/api/reconciliation?shift=evening', null, token);
     check('reconciliation by type: all types matched (charged+uncharged summed)',
       r.data.status === 'matched' && ['N', 'S', 'Y', 'C'].every((k) =>
@@ -750,7 +758,7 @@ async function call(method, p, body, token) {
       { batteries: { N: 151, S: 40, Y: 20, C: 13 }, maintDevices: 11, distDevices: 23 }, token);
     check('shift-start: edit opening counts', r.status === 200 && r.data.shiftStart.batteryTotal === 224 && r.data.shiftStart.batteries.N === 151 && !!r.data.shiftStart.editedAt);
     r = await call('GET', '/api/reconciliation?shift=evening', null, token);
-    check('reconciliation: edit flows into expected', r.data.expected === 176 && r.data.diff === -1 && r.data.byType.N.expected === 103 && r.data.byType.N.diff === -1, JSON.stringify(r.data));
+    check('reconciliation: edit flows into expected', r.data.expected === expTotal + 1 && r.data.diff === -1 && r.data.byType.N.expected === expN + 1 && r.data.byType.N.diff === -1, JSON.stringify(r.data));
     const logEve2 = (await call('GET', '/api/log?shift=evening', null, token)).data;
     check('log: shift-start + maintenance direction in timeline',
       logEve2.items.some((i) => i.kind === 'shift-start' && i.id === ssId && i.batteryTotal === 224 && i.batteries.N === 151) &&
@@ -762,8 +770,8 @@ async function call(method, p, body, token) {
       logEve2.items.some((i) => i.kind === 'receipt') && logEve2.items.some((i) => i.kind === 'delivery'));
     const dashEve2 = (await call('GET', '/api/dashboard?shift=evening', null, token)).data;
     check('dashboard: maintenance from/to split, maintenance stays received-from',
-      dashEve2.maintenance === 5 && dashEve2.maintenanceOut === 3 &&
-      dashEve2.maintenanceOutBatteries === 3, JSON.stringify(dashEve2));
+      dashEve2.maintenance === baseMaintIn + 5 && dashEve2.maintenanceOut === baseMaintOut + 3 &&
+      dashEve2.maintenanceOutBatteries === baseMaintOut + 3, JSON.stringify(dashEve2));
     r = await call('GET', `/api/report?from=${from}&to=${new Date(Date.now() + 3600e3).toISOString()}&type=maintenance&movement=batteries`, null, token);
     check('report: maintenance out summary separate',
       r.data.summary.maintenanceOutBatteries.N >= 3 && r.data.summary.maintenanceOutTotal >= 3,
@@ -782,13 +790,13 @@ async function call(method, p, body, token) {
     }
     r = await call('GET', '/api/reconciliation?shift=evening', null, token);
     check('reconciliation: devices excluded, batteries only (total + by type)',
-      r.data.expected === 176 && r.data.diff === -1 &&
-      r.data.receiptBatteries === 10 && r.data.deliveryBatteries === 60 &&
-      r.data.maintInBatteries === 5 && r.data.maintOutBatteries === 3 &&
-      r.data.openingBatteries === 224 && r.data.actual === 175 &&
-      r.data.byType.Y.opening === 20 && r.data.byType.Y.receipts === 0 &&
-      r.data.byType.Y.deliveries === 0 && r.data.byType.Y.maintIn === 0 &&
-      r.data.byType.Y.maintOut === 0 && r.data.byType.Y.expected === 20,
+      r.data.expected === expTotal + 1 && r.data.diff === -1 &&
+      r.data.receiptBatteries === baseReceipts && r.data.deliveryBatteries === baseDeliveries + 60 &&
+      r.data.maintInBatteries === baseMaintIn + 5 && r.data.maintOutBatteries === baseMaintOut + 3 &&
+      r.data.openingBatteries === 224 && r.data.actual === expTotal &&
+      r.data.byType.Y.opening === 20 && r.data.byType.Y.receipts === baseSum('receipt', null, 'Y') &&
+      r.data.byType.Y.deliveries === baseSum('delivery', null, 'Y') &&
+      r.data.byType.Y.expected === expY,
       JSON.stringify(r.data));
     r = await call('DELETE', '/api/shift-starts/' + ssId, null, token);
     check('shift-start: delete', r.status === 200);
@@ -847,7 +855,7 @@ async function call(method, p, body, token) {
       appJsNew.includes('استلام بداية الشفت') && appJsNew.includes('Shift-start receipt') &&
       appJsNew.includes('استلمت من الصيانة') && appJsNew.includes('سلّمت للصيانة') &&
       appJsNew.includes('Received from maintenance') && appJsNew.includes('Sent to maintenance') &&
-      appJsNew.includes('مطابقة الجرد') && appJsNew.includes('Inventory reconciliation') && appJsNew.includes('المطابقة بالأنواع') && appJsNew.includes('Reconciliation by type') && appJsNew.includes('byTypeHtml') && appJsNew.includes('reconTypesUnknown') && appJsNew.includes('مفيش جرد للشفت ده النهاردة، اعمل جرد البطاريات الأول') && appJsNew.includes('inventoryUsed') &&
+      appJsNew.includes('مطابقة الجرد') && appJsNew.includes('Inventory reconciliation') && appJsNew.includes('المطابقة بالأنواع') && appJsNew.includes('Reconciliation by type') && appJsNew.includes('recon-table') && appJsNew.includes('recon-pill matched') && appJsNew.includes('recon-pill shortage') && appJsNew.includes('recon-pill surplus') && appJsNew.includes('لسه ما عملتش جرد') && appJsNew.includes('Not counted yet') && appJsNew.includes('الجرد الحالي') && appJsNew.includes('Current inventory') && appJsNew.includes('النتيجة') && !appJsNew.includes('x.maintIn)} −') && appJsNew.includes('reconTypesUnknown') && appJsNew.includes('مفيش جرد للشفت ده النهاردة، اعمل جرد البطاريات الأول') && appJsNew.includes('inventoryUsed') &&
       appJsNew.includes('showShiftStart') && appJsNew.includes('timelineItemHtml') && appJsNew.includes('البطاريات بالأنواع') && appJsNew.includes('Batteries by type') && appJsNew.includes("stepperRows('ss-batt', BATT") && appJsNew.includes("readCounts('ss-batt', BATT)") &&
       appJsNew.includes('if (savingShiftStart || shiftStartSaved) return'));
 

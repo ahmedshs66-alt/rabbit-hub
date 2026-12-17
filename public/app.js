@@ -31,10 +31,10 @@ const I18N = {
     reconReceipts: 'الاستلامات', reconDeliveries: 'التسليمات',
     reconMaintIn: 'رجع من الصيانة', reconMaintOut: 'طلع للصيانة',
     expectedStock: 'المفروض موجود', actualStock: 'الجرد الفعلي',
-    matched: 'مطابق ✓', shortage: 'عجز', surplus: 'زيادة',
+    matched: 'مطابق', shortage: 'عجز', surplus: 'زيادة',
     noShiftStartYet: 'سجّل استلام بداية الشفت الأول عشان المطابقة تتحسب',
     noInventoryForRecon: 'مفيش جرد للشفت ده النهاردة، اعمل جرد البطاريات الأول', inventoryUsed: 'الجرد المستخدم',
-    reconByType: 'المطابقة بالأنواع', reconBatteriesOnly: 'المطابقة للبطاريات بس، الأجهزة مش داخلة في الحساب', reconTypesUnknown: 'أنواع بطاريات بداية الشفت مش معروفة (سجل قديم بالإجمالي بس)، فالمطابقة بالإجمالي بس',
+    reconByType: 'المطابقة بالأنواع', reconOpening: 'بداية الشفت', currentInventory: 'الجرد الحالي', reconResult: 'النتيجة', notCountedYet: 'لسه ما عملتش جرد', reconBatteriesOnly: 'المطابقة للبطاريات بس، الأجهزة مش داخلة في الحساب', reconTypesUnknown: 'أنواع بطاريات بداية الشفت مش معروفة (سجل قديم بالإجمالي بس)، فالمطابقة بالإجمالي بس',
     log: 'سجل الشفت', logD: 'كل الحركات في خط زمني',
     reports: 'التقارير', reportsD: 'تقارير وإحصائيات بالفترة',
     dashboard: 'الأرقام الحالية', dashboardD: 'ملخص شغل النهاردة',
@@ -152,10 +152,10 @@ const I18N = {
     reconReceipts: 'Receipts', reconDeliveries: 'Deliveries',
     reconMaintIn: 'Back from maintenance', reconMaintOut: 'Sent to maintenance',
     expectedStock: 'Expected in stock', actualStock: 'Actual inventory',
-    matched: 'Matched ✓', shortage: 'Shortage', surplus: 'Surplus',
+    matched: 'Matched', shortage: 'Shortage', surplus: 'Surplus',
     noShiftStartYet: 'Record the shift-start receipt first so reconciliation can be calculated',
     noInventoryForRecon: 'No inventory for this shift today — do the battery inventory first', inventoryUsed: 'Inventory used',
-    reconByType: 'Reconciliation by type', reconBatteriesOnly: 'Reconciliation is for batteries only; devices are not included', reconTypesUnknown: 'Shift-start battery types are unknown (older total-only record), so reconciliation is by total only',
+    reconByType: 'Reconciliation by type', reconOpening: 'Shift start', currentInventory: 'Current inventory', reconResult: 'Result', notCountedYet: 'Not counted yet', reconBatteriesOnly: 'Reconciliation is for batteries only; devices are not included', reconTypesUnknown: 'Shift-start battery types are unknown (older total-only record), so reconciliation is by total only',
     log: 'Shift log', logD: 'All movements on a timeline',
     reports: 'Reports', reportsD: 'Reports & analytics by period',
     dashboard: 'Current numbers', dashboardD: "Today's work summary",
@@ -1298,38 +1298,50 @@ let savingShiftStart = false;
 let shiftStartSaved = false; // one-shot, same as movements
 function reconciliationHtml(r) {
   if (!r || !r.ok) return '';
-  const row = (label, val, sign = '') => `<div class="user-row"><div class="info"><b>${label}</b></div><b dir="ltr">${sign}${fmtNum(val)}</b></div>`;
-  let verdict;
-  if (r.status === 'no_shift_start') verdict = `<div class="muted">${t('noShiftStartYet')}</div>`;
-  else if (r.status === 'no_inventory') verdict = `<div class="muted">${t('noInventoryForRecon')}</div>`;
-  else if (r.status === 'matched') verdict = `<div class="ok">✓ ${t('matched')}</div>`;
-  else if (r.status === 'shortage') verdict = `<div class="err">${t('shortage')} ${fmtNum(Math.abs(r.diff))}</div>`;
-  else verdict = `<div class="err">${t('surplus')} ${fmtNum(Math.abs(r.diff))}</div>`;
-  const typeVerdict = (x) => x.status === 'matched' ? `<span class="ok">✓ ${t('matched')}</span>`
-    : x.status === 'shortage' ? `<span class="err">${t('shortage')} ${fmtNum(Math.abs(x.diff))}</span>`
-    : x.status === 'surplus' ? `<span class="err">${t('surplus')} ${fmtNum(Math.abs(x.diff))}</span>`
-    : `<span class="muted">—</span>`;
-  const byTypeHtml = r.byType ? `
-    <h3 style="margin-top:16px">${t('reconByType')}</h3>
-    ${BATT.map((k) => { const x = r.byType[k]; if (!x) return ''; return `
-    <div class="user-row"><div class="info">
-      <b dir="ltr">${k}</b>
-      <span dir="ltr">${fmtNum(x.opening)} +${fmtNum(x.receipts)} +${fmtNum(x.maintIn)} −${fmtNum(x.deliveries)} −${fmtNum(x.maintOut)} = ${fmtNum(x.expected)}${x.actual !== null ? ` · ${t('actualStock')} ${fmtNum(x.actual)}` : ''}</span>
-    </div>${typeVerdict(x)}</div>`; }).join('')}`
-    : r.typesUnknown ? `<div class="muted" style="margin-top:10px">${t('reconTypesUnknown')}</div>` : '';
+  // Simple table (Ahmed approved design v2, 2026-12-17): no long equation.
+  // النوع | بداية الشفت | المفروض موجود | الجرد الحالي | النتيجة
+  const pill = (status, diff) => status === 'matched'
+    ? `<span class="recon-pill matched">${t('matched')}</span>`
+    : status === 'shortage'
+      ? `<span class="recon-pill shortage">${t('shortage')} <b dir="ltr">${fmtNum(Math.abs(diff))}</b></span>`
+      : status === 'surplus'
+        ? `<span class="recon-pill surplus">${t('surplus')} <b dir="ltr">${fmtNum(Math.abs(diff))}</b></span>`
+        : `<span class="recon-pill pending">${t('notCountedYet')}</span>`;
+  const tr = (label, opening, expected, actual, status, diff, total = false) => `
+    <tr class="${total ? 'recon-total' : ''}">
+      <td class="recon-type">${label}</td>
+      <td class="num">${fmtNum(opening)}</td>
+      <td class="num">${fmtNum(expected)}</td>
+      <td class="num">${actual === null || actual === undefined ? '—' : fmtNum(actual)}</td>
+      <td class="recon-result">${pill(status, diff)}</td>
+    </tr>`;
+  let body = '';
+  if (r.status === 'no_shift_start') {
+    body = `<div class="muted">${t('noShiftStartYet')}</div>`;
+  } else {
+    const typeRows = r.byType
+      ? BATT.map((k) => { const x = r.byType[k]; return x ? tr(k, x.opening, x.expected, x.actual, x.status, x.diff) : ''; }).join('')
+      : '';
+    body = `
+    <div class="recon-wrap"><table class="recon-table">
+      <thead><tr>
+        <th>${t('type')}</th><th class="num">${t('reconOpening')}</th>
+        <th class="num">${t('expectedStock')}</th><th class="num">${t('currentInventory')}</th>
+        <th class="recon-result">${t('reconResult')}</th>
+      </tr></thead>
+      <tbody>
+        ${typeRows}
+        ${tr(t('total'), r.openingBatteries, r.expected, r.actual, r.status, r.diff, true)}
+      </tbody>
+    </table></div>
+    ${r.typesUnknown ? `<div class="muted">${t('reconTypesUnknown')}</div>` : ''}
+    ${r.status === 'no_inventory' ? `<div class="muted">${t('noInventoryForRecon')}</div>` : ''}`;
+  }
   return `<div class="card">
     <h3>${t('reconciliation')} — ${r.shift === 'all' ? t('allShifts') : t(r.shift)}</h3>
     <div class="muted">${t('reconBatteriesOnly')}</div>
-    ${row(t('openingBatteries'), r.openingBatteries)}
-    ${row(t('reconReceipts'), r.receiptBatteries, '+')}
-    ${row(t('reconMaintIn'), r.maintInBatteries, '+')}
-    ${row(t('reconDeliveries'), r.deliveryBatteries, '−')}
-    ${row(t('reconMaintOut'), r.maintOutBatteries, '−')}
-    ${row(t('expectedStock'), r.expected)}
-    ${r.actual !== null ? row(t('actualStock'), r.actual) : ''}
+    ${body}
     ${r.latestInventory ? `<div class="muted">${t('inventoryUsed')}: ${t(r.latestInventory.shift || r.shift)} · <span dir="ltr">${fmtDateTime(r.latestInventory.at).date} ${fmtDateTime(r.latestInventory.at).time}</span>${r.latestInventory.byName ? ' · ' + esc(r.latestInventory.byName) : ''}</div>` : ''}
-    <div style="margin-top:10px">${verdict}</div>
-    ${byTypeHtml}
   </div>`;
 }
 async function showShiftStart(existing = null) {

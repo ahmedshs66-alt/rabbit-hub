@@ -184,3 +184,21 @@ footer.credit .en{direction:ltr;font-weight:700}
 .confirm-actions button{flex:1;padding:12px;font-size:16px;font-weight:700;border-radius:12px}
 .confirm-yes{background:#009650;color:#fff;border-color:#009650}
 .confirm-no{background:#fff;color:var(--ink)}
+
+/* simple reconciliation table (design v2) */
+.recon-wrap{overflow-x:auto;margin:10px 0}
+.recon-table{width:100%;border-collapse:collapse;font-size:14px;margin:0}
+.recon-table th{background:#dff2e4;color:var(--green-dark);padding:9px 4px;text-align:center;font-size:13px;white-space:nowrap}
+.recon-table th:first-child{border-start-start-radius:12px;border-end-start-radius:12px}
+.recon-table th:last-child{border-start-end-radius:12px;border-end-end-radius:12px}
+.recon-table td{padding:10px 4px;border-bottom:1px solid var(--line);text-align:center;vertical-align:middle}
+.recon-table td.num{font-size:17px;font-weight:800;color:var(--green-deep,#123528)}
+.recon-table .recon-type{font-weight:900;color:var(--green-dark);font-size:16px;direction:ltr}
+.recon-table .recon-result{text-align:center}
+.recon-table tr.recon-total td{border-top:2px solid #b9dcc4;border-bottom:0;font-weight:900}
+.recon-table tr.recon-total .recon-type{direction:inherit;color:var(--green-deep,#123528)}
+.recon-pill{display:inline-block;padding:6px 12px;border-radius:12px;font-weight:900;font-size:14px;white-space:nowrap}
+.recon-pill.matched{background:#dff2e4;color:#0a7a43}
+.recon-pill.shortage{background:#fde3e3;color:#c81e1e}
+.recon-pill.surplus{background:#fdeeda;color:#c46a00}
+.recon-pill.pending{background:#eef2f7;color:#5b6b7a;font-size:12px}
