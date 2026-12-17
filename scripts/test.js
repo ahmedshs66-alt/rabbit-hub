@@ -595,7 +595,7 @@ async function call(method, p, body, token) {
     const swJs = await (await fetch(BASE + '/sw.js')).text();
     const indexHtml = await (await fetch(BASE + '/')).text();
     check('cache-busted shell (SW v13 + versioned app.js)',
-      swJs.includes('rabbit-hub-v13-') && /app\.js\?v=/.test(indexHtml) && /app\.js\?v=/.test(swJs));
+      swJs.includes('rabbit-hub-v14-') && /app\.js\?v=/.test(indexHtml) && /app\.js\?v=/.test(swJs));
 
     // ----- shift filter: الكل / صباحي / مسائي / ليلي (Ahmed, 2026-12-15) -----
     // Manager token is a morning-shift session; add an evening movement via
@@ -716,19 +716,41 @@ async function call(method, p, body, token) {
       r.data.actual === 175 && r.data.diff === 0 && r.data.openingBatteries === 223 &&
       r.data.receiptBatteries === 10 && r.data.maintInBatteries === 5 &&
       r.data.deliveryBatteries === 60 && r.data.maintOutBatteries === 3, JSON.stringify(r.data));
+    // Per type: N 150+10+5-60-3=102 vs actual 175 (surplus 73);
+    // S 40 vs 0 (shortage 40), Y 20 vs 0 (shortage 20), C 13 vs 0 (shortage 13).
+    check('reconciliation by type: N surplus, S/Y/C shortage',
+      r.data.byType && r.data.typesUnknown === false &&
+      r.data.byType.N.opening === 150 && r.data.byType.N.receipts === 10 &&
+      r.data.byType.N.maintIn === 5 && r.data.byType.N.deliveries === 60 &&
+      r.data.byType.N.maintOut === 3 && r.data.byType.N.expected === 102 &&
+      r.data.byType.N.actual === 175 && r.data.byType.N.diff === 73 &&
+      r.data.byType.N.status === 'surplus' &&
+      r.data.byType.S.expected === 40 && r.data.byType.S.actual === 0 &&
+      r.data.byType.S.diff === -40 && r.data.byType.S.status === 'shortage' &&
+      r.data.byType.Y.expected === 20 && r.data.byType.Y.diff === -20 &&
+      r.data.byType.Y.status === 'shortage' &&
+      r.data.byType.C.expected === 13 && r.data.byType.C.diff === -13 &&
+      r.data.byType.C.status === 'shortage', JSON.stringify(r.data.byType));
     r = await call('POST', '/api/inventory', { charged: { N: 170 }, uncharged: {} }, eveTok);
     r = await call('GET', '/api/reconciliation?shift=evening', null, token);
     check('reconciliation: shortage (عجز 5)', r.data.status === 'shortage' && r.data.diff === -5, JSON.stringify(r.data));
     r = await call('POST', '/api/inventory', { charged: { N: 180 }, uncharged: {} }, eveTok);
     r = await call('GET', '/api/reconciliation?shift=evening', null, token);
     check('reconciliation: surplus (زيادة 5)', r.data.status === 'surplus' && r.data.diff === 5, JSON.stringify(r.data));
+    r = await call('POST', '/api/inventory', { charged: { N: 100, S: 40 }, uncharged: { N: 2, Y: 20, C: 13 } }, eveTok);
+    r = await call('GET', '/api/reconciliation?shift=evening', null, token);
+    check('reconciliation by type: all types matched (charged+uncharged summed)',
+      r.data.status === 'matched' && ['N', 'S', 'Y', 'C'].every((k) =>
+        r.data.byType[k].status === 'matched' && r.data.byType[k].diff === 0 &&
+        r.data.byType[k].actual === r.data.byType[k].expected),
+      JSON.stringify(r.data.byType));
     r = await call('GET', '/api/reconciliation?shift=night', null, token);
     check('reconciliation: night scope has no shift-start', r.data.status === 'no_shift_start' && r.data.opening === null, JSON.stringify(r.data));
     r = await call('PUT', '/api/shift-starts/' + ssId,
       { batteries: { N: 151, S: 40, Y: 20, C: 13 }, maintDevices: 11, distDevices: 23 }, token);
     check('shift-start: edit opening counts', r.status === 200 && r.data.shiftStart.batteryTotal === 224 && r.data.shiftStart.batteries.N === 151 && !!r.data.shiftStart.editedAt);
     r = await call('GET', '/api/reconciliation?shift=evening', null, token);
-    check('reconciliation: edit flows into expected', r.data.expected === 176 && r.data.diff === 4, JSON.stringify(r.data));
+    check('reconciliation: edit flows into expected', r.data.expected === 176 && r.data.diff === -1 && r.data.byType.N.expected === 103 && r.data.byType.N.diff === -1, JSON.stringify(r.data));
     const logEve2 = (await call('GET', '/api/log?shift=evening', null, token)).data;
     check('log: shift-start + maintenance direction in timeline',
       logEve2.items.some((i) => i.kind === 'shift-start' && i.id === ssId && i.batteryTotal === 224 && i.batteries.N === 151) &&
@@ -758,7 +780,7 @@ async function call(method, p, body, token) {
       r.status === 201 && r.data.shiftStart.batteryTotal === 50 &&
       r.data.shiftStart.batteriesLegacy === 50 && r.data.shiftStart.batteries.N === 0, JSON.stringify(r.data));
     r = await call('GET', '/api/reconciliation?shift=evening', null, token);
-    check('reconciliation: legacy opening total used', r.data.openingBatteries === 50, JSON.stringify(r.data));
+    check('reconciliation: legacy opening total used, types unknown', r.data.openingBatteries === 50 && r.data.byType === null && r.data.typesUnknown === true, JSON.stringify(r.data));
     r = await call('DELETE', '/api/shift-starts/' + legacyId, null, token);
     check('shift-start legacy: cleanup delete', r.status === 200);
     const appJsNew = await (await fetch(BASE + '/app.js')).text();
@@ -768,7 +790,7 @@ async function call(method, p, body, token) {
       appJsNew.includes('استلام بداية الشفت') && appJsNew.includes('Shift-start receipt') &&
       appJsNew.includes('استلمت من الصيانة') && appJsNew.includes('سلّمت للصيانة') &&
       appJsNew.includes('Received from maintenance') && appJsNew.includes('Sent to maintenance') &&
-      appJsNew.includes('مطابقة الجرد') && appJsNew.includes('Inventory reconciliation') &&
+      appJsNew.includes('مطابقة الجرد') && appJsNew.includes('Inventory reconciliation') && appJsNew.includes('المطابقة بالأنواع') && appJsNew.includes('Reconciliation by type') && appJsNew.includes('byTypeHtml') && appJsNew.includes('reconTypesUnknown') &&
       appJsNew.includes('showShiftStart') && appJsNew.includes('timelineItemHtml') && appJsNew.includes('البطاريات بالأنواع') && appJsNew.includes('Batteries by type') && appJsNew.includes("stepperRows('ss-batt', BATT") && appJsNew.includes("readCounts('ss-batt', BATT)") &&
       appJsNew.includes('if (savingShiftStart || shiftStartSaved) return'));
 
@@ -785,6 +807,13 @@ async function call(method, p, body, token) {
       appJsBoot.includes('await window.enterApp(true)') &&
       appJsBoot.includes("credentials: 'same-origin'") &&
       appJsBoot.includes('if (status === 401) logoutLocal()'));
+    check('refresh keeps current screen: persist + restore, clear on logout',
+      appJsBoot.includes("localStorage.setItem('rh_screen', screen)") &&
+      appJsBoot.includes("localStorage.getItem('rh_screen')") &&
+      appJsBoot.includes("localStorage.removeItem('rh_screen')") &&
+      appJsBoot.includes('RESTORABLE_SCREENS') && appJsBoot.includes("'reports'") &&
+      appJsBoot.includes('return render(savedScreen())') &&
+      appJsBoot.includes('persistScreen(state.screen)'));
   } finally {
     server.kill();
     fs.rmSync(dataDir, { recursive: true, force: true });

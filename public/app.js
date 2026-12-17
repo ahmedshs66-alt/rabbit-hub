@@ -34,6 +34,7 @@ const I18N = {
     matched: 'مطابق ✓', shortage: 'عجز', surplus: 'زيادة',
     noShiftStartYet: 'سجّل استلام بداية الشفت الأول عشان المطابقة تتحسب',
     noInventoryForRecon: 'اعمل جرد بطاريات عشان المطابقة تظهر',
+    reconByType: 'المطابقة بالأنواع', reconTypesUnknown: 'أنواع بطاريات بداية الشفت مش معروفة (سجل قديم بالإجمالي بس)، فالمطابقة بالإجمالي بس',
     log: 'سجل الشفت', logD: 'كل الحركات في خط زمني',
     reports: 'التقارير', reportsD: 'تقارير وإحصائيات بالفترة',
     dashboard: 'الأرقام الحالية', dashboardD: 'ملخص شغل النهاردة',
@@ -154,6 +155,7 @@ const I18N = {
     matched: 'Matched ✓', shortage: 'Shortage', surplus: 'Surplus',
     noShiftStartYet: 'Record the shift-start receipt first so reconciliation can be calculated',
     noInventoryForRecon: 'Do a battery inventory so reconciliation can show',
+    reconByType: 'Reconciliation by type', reconTypesUnknown: 'Shift-start battery types are unknown (older total-only record), so reconciliation is by total only',
     log: 'Shift log', logD: 'All movements on a timeline',
     reports: 'Reports', reportsD: 'Reports & analytics by period',
     dashboard: 'Current numbers', dashboardD: "Today's work summary",
@@ -273,6 +275,26 @@ const fmtNum = (n) => Number(n || 0).toLocaleString('en-US');
 const sum = (o) => Object.values(o || {}).reduce((a, b) => a + (Number(b) || 0), 0);
 const countsText = (o, keys) => keys.filter((k) => Number(o?.[k]) > 0).map((k) => `${o[k]}${k}`).join(' + ');
 
+// Refresh keeps the current screen (Ahmed, 2026-12-17): persist section
+// screens only (never transient edit forms — restoring a section screen
+// re-renders it fresh), restore after session auto-restore, clear on logout.
+const RESTORABLE_SCREENS = ['home', 'receipt', 'delivery', 'maintenance', 'inventory',
+  'shift-start', 'handover', 'log', 'reports', 'dashboard', 'users', 'active-users',
+  'change-password', 'location', 'whatsapp-groups', 'warehouse-locations'];
+const MANAGER_SCREENS = ['users', 'active-users', 'location', 'whatsapp-groups'];
+function persistScreen(screen) {
+  if (RESTORABLE_SCREENS.includes(screen)) {
+    try { localStorage.setItem('rh_screen', screen); } catch { /* ignore */ }
+  }
+}
+function savedScreen() {
+  let screen = null;
+  try { screen = localStorage.getItem('rh_screen'); } catch { /* ignore */ }
+  if (!RESTORABLE_SCREENS.includes(screen)) return 'home';
+  if (MANAGER_SCREENS.includes(screen) && state.user?.role !== 'manager') return 'home';
+  return screen;
+}
+
 function fmtDateTime(iso) {
   const d = new Date(iso);
   const date = d.toLocaleDateString('en-GB', { timeZone: 'Africa/Cairo', day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -338,6 +360,7 @@ function errText(data) {
 function logoutLocal() {
   state.token = null; state.user = null; state.shift = null; state.shiftFilter = null;
   localStorage.removeItem('rh_token');
+  localStorage.removeItem('rh_screen');
 }
 function setLang(lang) {
   state.lang = lang;
@@ -383,7 +406,7 @@ window.enterApp = async (fromBoot = false) => {
   // Restore session from rh_token and/or HttpOnly cookie (refresh-safe).
   try {
     const { status, data } = await api('/me');
-    if (status === 200) { state.user = data.user; state.shift = data.shift; return showHome(); }
+    if (status === 200) { state.user = data.user; state.shift = data.shift; return render(savedScreen()); }
     if (status === 401) logoutLocal();
     else if (state.token) return showSplash(); // transient error: keep session, retry by tapping
   } catch { if (state.token) return showSplash(); }
@@ -521,6 +544,7 @@ function cairoDateLine() {
 }
 
 function shell(content, { greet = false } = {}) {
+  persistScreen(state.screen);
   const isManager = state.user.role === 'manager';
   app.innerHTML = `
     <header class="top">
@@ -1281,6 +1305,18 @@ function reconciliationHtml(r) {
   else if (r.status === 'matched') verdict = `<div class="ok">✓ ${t('matched')}</div>`;
   else if (r.status === 'shortage') verdict = `<div class="err">${t('shortage')} ${fmtNum(Math.abs(r.diff))}</div>`;
   else verdict = `<div class="err">${t('surplus')} ${fmtNum(Math.abs(r.diff))}</div>`;
+  const typeVerdict = (x) => x.status === 'matched' ? `<span class="ok">✓ ${t('matched')}</span>`
+    : x.status === 'shortage' ? `<span class="err">${t('shortage')} ${fmtNum(Math.abs(x.diff))}</span>`
+    : x.status === 'surplus' ? `<span class="err">${t('surplus')} ${fmtNum(Math.abs(x.diff))}</span>`
+    : `<span class="muted">${t('noInventoryForRecon')}</span>`;
+  const byTypeHtml = r.byType ? `
+    <h3 style="margin-top:16px">${t('reconByType')}</h3>
+    ${BATT.map((k) => { const x = r.byType[k]; if (!x) return ''; return `
+    <div class="user-row"><div class="info">
+      <b dir="ltr">${k}</b>
+      <span dir="ltr">${fmtNum(x.opening)} +${fmtNum(x.receipts)} +${fmtNum(x.maintIn)} −${fmtNum(x.deliveries)} −${fmtNum(x.maintOut)} = ${fmtNum(x.expected)}${x.actual !== null ? ` · ${t('actualStock')} ${fmtNum(x.actual)}` : ''}</span>
+    </div>${typeVerdict(x)}</div>`; }).join('')}`
+    : r.typesUnknown ? `<div class="muted" style="margin-top:10px">${t('reconTypesUnknown')}</div>` : '';
   return `<div class="card">
     <h3>${t('reconciliation')} — ${r.shift === 'all' ? t('allShifts') : t(r.shift)}</h3>
     ${row(t('openingBatteries'), r.openingBatteries)}
@@ -1291,6 +1327,7 @@ function reconciliationHtml(r) {
     ${row(t('expectedStock'), r.expected)}
     ${r.actual !== null ? row(t('actualStock'), r.actual) : ''}
     <div style="margin-top:10px">${verdict}</div>
+    ${byTypeHtml}
   </div>`;
 }
 async function showShiftStart(existing = null) {
