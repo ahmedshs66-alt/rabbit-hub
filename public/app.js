@@ -33,7 +33,7 @@ const I18N = {
     expectedStock: 'المفروض موجود', actualStock: 'الجرد الفعلي',
     matched: 'مطابق ✓', shortage: 'عجز', surplus: 'زيادة',
     noShiftStartYet: 'سجّل استلام بداية الشفت الأول عشان المطابقة تتحسب',
-    noInventoryForRecon: 'اعمل جرد بطاريات عشان المطابقة تظهر',
+    noInventoryForRecon: 'مفيش جرد للشفت ده النهاردة، اعمل جرد البطاريات الأول', inventoryUsed: 'الجرد المستخدم',
     reconByType: 'المطابقة بالأنواع', reconBatteriesOnly: 'المطابقة للبطاريات بس، الأجهزة مش داخلة في الحساب', reconTypesUnknown: 'أنواع بطاريات بداية الشفت مش معروفة (سجل قديم بالإجمالي بس)، فالمطابقة بالإجمالي بس',
     log: 'سجل الشفت', logD: 'كل الحركات في خط زمني',
     reports: 'التقارير', reportsD: 'تقارير وإحصائيات بالفترة',
@@ -154,7 +154,7 @@ const I18N = {
     expectedStock: 'Expected in stock', actualStock: 'Actual inventory',
     matched: 'Matched ✓', shortage: 'Shortage', surplus: 'Surplus',
     noShiftStartYet: 'Record the shift-start receipt first so reconciliation can be calculated',
-    noInventoryForRecon: 'Do a battery inventory so reconciliation can show',
+    noInventoryForRecon: 'No inventory for this shift today — do the battery inventory first', inventoryUsed: 'Inventory used',
     reconByType: 'Reconciliation by type', reconBatteriesOnly: 'Reconciliation is for batteries only; devices are not included', reconTypesUnknown: 'Shift-start battery types are unknown (older total-only record), so reconciliation is by total only',
     log: 'Shift log', logD: 'All movements on a timeline',
     reports: 'Reports', reportsD: 'Reports & analytics by period',
@@ -1308,7 +1308,7 @@ function reconciliationHtml(r) {
   const typeVerdict = (x) => x.status === 'matched' ? `<span class="ok">✓ ${t('matched')}</span>`
     : x.status === 'shortage' ? `<span class="err">${t('shortage')} ${fmtNum(Math.abs(x.diff))}</span>`
     : x.status === 'surplus' ? `<span class="err">${t('surplus')} ${fmtNum(Math.abs(x.diff))}</span>`
-    : `<span class="muted">${t('noInventoryForRecon')}</span>`;
+    : `<span class="muted">—</span>`;
   const byTypeHtml = r.byType ? `
     <h3 style="margin-top:16px">${t('reconByType')}</h3>
     ${BATT.map((k) => { const x = r.byType[k]; if (!x) return ''; return `
@@ -1327,6 +1327,7 @@ function reconciliationHtml(r) {
     ${row(t('reconMaintOut'), r.maintOutBatteries, '−')}
     ${row(t('expectedStock'), r.expected)}
     ${r.actual !== null ? row(t('actualStock'), r.actual) : ''}
+    ${r.latestInventory ? `<div class="muted">${t('inventoryUsed')}: ${t(r.latestInventory.shift || r.shift)} · <span dir="ltr">${fmtDateTime(r.latestInventory.at).date} ${fmtDateTime(r.latestInventory.at).time}</span>${r.latestInventory.byName ? ' · ' + esc(r.latestInventory.byName) : ''}</div>` : ''}
     <div style="margin-top:10px">${verdict}</div>
     ${byTypeHtml}
   </div>`;

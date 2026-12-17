@@ -595,7 +595,7 @@ async function call(method, p, body, token) {
     const swJs = await (await fetch(BASE + '/sw.js')).text();
     const indexHtml = await (await fetch(BASE + '/')).text();
     check('cache-busted shell (SW v13 + versioned app.js)',
-      swJs.includes('rabbit-hub-v15-') && /app\.js\?v=/.test(indexHtml) && /app\.js\?v=/.test(swJs));
+      swJs.includes('rabbit-hub-v16-') && /app\.js\?v=/.test(indexHtml) && /app\.js\?v=/.test(swJs));
 
     // ----- shift filter: الكل / صباحي / مسائي / ليلي (Ahmed, 2026-12-15) -----
     // Manager token is a morning-shift session; add an evening movement via
@@ -805,6 +805,41 @@ async function call(method, p, body, token) {
     check('reconciliation: legacy opening total used, types unknown', r.data.openingBatteries === 50 && r.data.byType === null && r.data.typesUnknown === true, JSON.stringify(r.data));
     r = await call('DELETE', '/api/shift-starts/' + legacyId, null, token);
     check('shift-start legacy: cleanup delete', r.status === 200);
+    // Reconciliation inventory scope (Ahmed, 2026-12-17): only the
+    // selected shift's inventory from today counts. A newer morning
+    // inventory must not be compared against the evening shift.
+    r = await call('POST', '/api/shift-starts',
+      { batteries: { N: 241 }, maintDevices: 0, distDevices: 0, idempotencyKey: 'ss-scope-key-001' }, eveTok);
+    const scopeSsId = r.data.shiftStart.id;
+    // Delete today's evening inventories is not possible in bulk; instead
+    // use night shift (no inventory yet today) vs a fresh morning count.
+    r = await call('POST', '/api/shift-starts',
+      { batteries: { N: 100 }, maintDevices: 0, distDevices: 0, idempotencyKey: 'ss-scope-key-002' },
+      (await call('POST', '/api/login', { username: 'ahmed', pin: '123456', shift: 'night' })).data.token);
+    const nightSsId = r.data.shiftStart.id;
+    r = await call('POST', '/api/inventory', { charged: { N: 223 }, uncharged: {} }, token); // morning, newest overall
+    check('recon scope setup: morning inventory 223 newest overall', r.status === 201 && r.data.inventory.shift === 'morning');
+    r = await call('GET', '/api/reconciliation?shift=night', null, token);
+    check('reconciliation: other-shift inventory ignored, no fake shortage',
+      r.data.status === 'no_inventory' && r.data.actual === null && r.data.diff === null &&
+      r.data.latestInventory === null && r.data.byType.N.actual === null &&
+      r.data.byType.N.status === 'no_inventory', JSON.stringify(r.data));
+    const nightTok = (await call('POST', '/api/login', { username: 'ahmed', pin: '123456', shift: 'night' })).data.token;
+    r = await call('POST', '/api/inventory', { charged: { N: 100 }, uncharged: {} }, nightTok);
+    check('recon scope setup: night inventory 100', r.status === 201 && r.data.inventory.shift === 'night');
+    r = await call('GET', '/api/reconciliation?shift=night', null, token);
+    check('reconciliation: same-shift inventory used and identified',
+      r.data.status === 'matched' && r.data.actual === 100 && r.data.diff === 0 &&
+      r.data.latestInventory && r.data.latestInventory.shift === 'night' &&
+      r.data.latestInventory.date === r.data.date && !!r.data.latestInventory.at, JSON.stringify(r.data));
+    r = await call('GET', '/api/reconciliation?shift=morning', null, token);
+    check('reconciliation: selector switches inventory (morning uses 223)',
+      r.data.actual === 223 && r.data.latestInventory.shift === 'morning', JSON.stringify(r.data));
+    r = await call('GET', '/api/reconciliation?shift=all', null, token);
+    check('reconciliation: all = latest inventory today any shift',
+      r.data.actual === 100 && r.data.latestInventory.shift === 'night', JSON.stringify(r.data));
+    await call('DELETE', '/api/shift-starts/' + scopeSsId, null, token);
+    await call('DELETE', '/api/shift-starts/' + nightSsId, null, token);
     const appJsNew = await (await fetch(BASE + '/app.js')).text();
     check('new UI present (ar/en): embedded logs, shift-start, direction, reconciliation',
       appJsNew.includes('سجل الاستلامات') && appJsNew.includes('سجل التسليمات') &&
@@ -812,7 +847,7 @@ async function call(method, p, body, token) {
       appJsNew.includes('استلام بداية الشفت') && appJsNew.includes('Shift-start receipt') &&
       appJsNew.includes('استلمت من الصيانة') && appJsNew.includes('سلّمت للصيانة') &&
       appJsNew.includes('Received from maintenance') && appJsNew.includes('Sent to maintenance') &&
-      appJsNew.includes('مطابقة الجرد') && appJsNew.includes('Inventory reconciliation') && appJsNew.includes('المطابقة بالأنواع') && appJsNew.includes('Reconciliation by type') && appJsNew.includes('byTypeHtml') && appJsNew.includes('reconTypesUnknown') &&
+      appJsNew.includes('مطابقة الجرد') && appJsNew.includes('Inventory reconciliation') && appJsNew.includes('المطابقة بالأنواع') && appJsNew.includes('Reconciliation by type') && appJsNew.includes('byTypeHtml') && appJsNew.includes('reconTypesUnknown') && appJsNew.includes('مفيش جرد للشفت ده النهاردة، اعمل جرد البطاريات الأول') && appJsNew.includes('inventoryUsed') &&
       appJsNew.includes('showShiftStart') && appJsNew.includes('timelineItemHtml') && appJsNew.includes('البطاريات بالأنواع') && appJsNew.includes('Batteries by type') && appJsNew.includes("stepperRows('ss-batt', BATT") && appJsNew.includes("readCounts('ss-batt', BATT)") &&
       appJsNew.includes('if (savingShiftStart || shiftStartSaved) return'));
 
