@@ -50,7 +50,7 @@ const I18N = {
     area: 'المنطقة', batteries: 'البطاريات', devices: 'الأجهزة', notes: 'ملاحظات (اختياري)',
     areaBatteriesOnly: 'بطاريات المنطقة دي', onlyWord: 'بس', removeWord: 'شيل',
     save: 'حفظ', saved: 'اتحفظت ✓', total: 'الإجمالي', newMovement: 'تسجيل حركة جديدة', newHandover: 'تسليم شفت جديد',
-    notifyWhatsapp: 'تبليغ واتساب', notifyGroup: 'تبليغ على جروب المخزن', copyMsg: 'نسخ الرسالة', copied: 'اتنسخت ✓',
+    notifyWhatsapp: 'تبليغ واتساب', notifyGroup: 'تبليغ على جروب المخزن', notifyNoCopy: 'تبليغ من غير نسخ', notifyShareHint: 'اختار واتساب وبعدين الجروب، الرسالة هتبقى جاهزة للإرسال', copyMsg: 'نسخ الرسالة', copied: 'اتنسخت ✓',
     pasteInGroup: 'الرسالة اتنسخت، الزقها في الجروب وابعت',
     whatsappGroups: 'روابط جروبات الواتساب',
     warehouseLocations: 'مواقع المخازن', yes: 'أيوه', no: 'لأ', openLocation: 'افتح اللوكيشن', directions: 'اتجاهات', shareLocation: 'مشاركة', locationCopied: 'اللوكيشن اتنسخ ✓',
@@ -171,7 +171,7 @@ const I18N = {
     area: 'Area', batteries: 'Batteries', devices: 'Devices', notes: 'Notes (optional)',
     areaBatteriesOnly: 'Battery types for this area', onlyWord: 'only', removeWord: 'remove',
     save: 'Save', saved: 'Saved ✓', total: 'Total', newMovement: 'Record a new movement', newHandover: 'New handover',
-    notifyWhatsapp: 'Notify on WhatsApp', notifyGroup: 'Notify warehouse group', copyMsg: 'Copy message', copied: 'Copied ✓',
+    notifyWhatsapp: 'Notify on WhatsApp', notifyGroup: 'Notify warehouse group', notifyNoCopy: 'Notify without copying', notifyShareHint: 'Pick WhatsApp, then the group — the message will be ready to send', copyMsg: 'Copy message', copied: 'Copied ✓',
     pasteInGroup: 'Message copied — paste it in the group and send',
     whatsappGroups: 'WhatsApp group links', warehouseLocations: 'Warehouse locations', yes: 'Yes', no: 'No', openLocation: 'Open location', directions: 'Directions', shareLocation: 'Share', locationCopied: 'Location copied ✓',
     whatsappGroupsHint: 'Paste each area group link. On Notify, the message is copied and that warehouse group opens so it can be pasted and sent. Get the link in WhatsApp: open the group, tap its name, Invite via link, Copy link.',
@@ -871,6 +871,8 @@ window.saveMovement = async (type, force, editId = '') => {
     $('#mv-done').innerHTML = `
       <div class="ok">${editId ? t('movementUpdated') : t('saved')}</div>
       <button class="btn whatsapp" onclick="notifyWhatsapp('${mvId}', this)">✓ ${window._lastGroupLink ? t('notifyGroup') : t('notifyWhatsapp')}</button>
+      <button class="btn whatsapp" onclick="notifyShare('${mvId}', this)">✓ ${t('notifyNoCopy')}</button>
+      <div class="muted" style="margin-top:6px">${t('notifyShareHint')}</div>
       <button class="btn secondary" onclick="copyText(window._lastMsg)">${t('copyMsg')}</button>
       ${editId ? `<button class="btn secondary" onclick="go('log')">${t('log')}</button>`
         : `<button class="btn secondary" onclick="showMovement('${type}')">${t('newMovement')}</button>`}`;
@@ -898,6 +900,20 @@ window.notifyWhatsapp = (id, btn) => {
     window.open(link, '_blank');
   } else {
     window.open('https://wa.me/?text=' + encodeURIComponent(window._lastMsg), '_blank');
+  }
+};
+
+// Ahmed, 2026-12-19: second notify option. The share sheet lets him pick
+// WhatsApp then the group with the message ready, so nothing is copied and
+// the keyboard clipboard list does not fill up. Both options stay.
+window.notifyShare = async (id, btn) => {
+  if (id) api(`/movements/${id}/notified`, { method: 'POST' });
+  if (btn) btn.textContent = '✓ ' + t('notifyNoCopy');
+  if (!navigator.share) { copyText(window._lastMsg); toast(t('pasteInGroup')); return; }
+  try { await navigator.share({ text: window._lastMsg }); }
+  catch (e) {
+    if (e && e.name === 'AbortError') return; // he closed the share sheet
+    copyText(window._lastMsg); toast(t('pasteInGroup'));
   }
 };
 
@@ -1097,6 +1113,8 @@ async function showHandover(existing = null) {
     $('#ho-announce').innerHTML = `
       <div class="card"><div class="ok">${t('accepted')}</div>
       <button class="btn whatsapp" onclick="window.open('https://wa.me/?text='+encodeURIComponent(window._lastMsg),'_blank')">✓ ${t('notifyWhatsapp')}</button>
+      <button class="btn whatsapp" onclick="notifyShare('', this)">✓ ${t('notifyNoCopy')}</button>
+      <div class="muted" style="margin-top:6px">${t('notifyShareHint')}</div>
       <button class="btn secondary" onclick="copyText(window._lastMsg)">${t('copyMsg')}</button></div>`;
   }
 }

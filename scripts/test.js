@@ -594,8 +594,8 @@ async function call(method, p, body, token) {
       appJsSave.includes('if (savingHandover || handoverSaved) return'));
     const swJs = await (await fetch(BASE + '/sw.js')).text();
     const indexHtml = await (await fetch(BASE + '/')).text();
-    check('cache-busted shell (SW v18 + versioned app.js)',
-      swJs.includes('rabbit-hub-v18-20261219-1') && /app\.js\?v=/.test(indexHtml) && /app\.js\?v=/.test(swJs));
+    check('cache-busted shell (SW v19 + versioned app.js)',
+      swJs.includes('rabbit-hub-v19-20261219-2') && /app\.js\?v=/.test(indexHtml) && /app\.js\?v=/.test(swJs));
 
     // ----- shift filter: الكل / صباحي / مسائي / ليلي (Ahmed, 2026-12-15) -----
     // Manager token is a morning-shift session; add an evening movement via
@@ -709,6 +709,13 @@ async function call(method, p, body, token) {
       appJsWa.includes('تبليغ على جروب المخزن') && appJsWa.includes('notifyGroup') &&
       appJsWa.includes('showWhatsappGroups') && appJsWa.includes('_lastGroupLink') &&
       appJsWa.includes('pasteInGroup'));
+    check('notify without copying: second button via share sheet, both options kept (ar/en)',
+      appJsWa.includes('تبليغ من غير نسخ') && appJsWa.includes('Notify without copying') &&
+      appJsWa.includes('notifyNoCopy') && appJsWa.includes('window.notifyShare') &&
+      appJsWa.includes('navigator.share({ text: window._lastMsg })') &&
+      appJsWa.includes("notifyShare('${mvId}', this)") &&
+      appJsWa.includes("notifyShare('', this)") &&
+      appJsWa.includes('notifyWhatsapp') && appJsWa.includes('AbortError'));
 
 
     // ----- shift-start + maintenance direction + reconciliation -----
