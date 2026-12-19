@@ -1682,20 +1682,89 @@ function reportActions() {
   return `<div class="actions no-print">
     <button class="btn" onclick="shareReport()">${t('share')}</button>
     <button class="btn secondary" onclick="downloadReport()">${t('download')}</button>
-    <button class="btn secondary" onclick="window.print()">${t('printPdf')}</button>
+    <button class="btn secondary" onclick="downloadReportPdf()">${t('printPdf')}</button>
     <button class="btn secondary" onclick="copyText(lastReportText)">${t('copy')}</button>
   </div>`;
 }
-window.shareReport = async () => {
-  if (!(await shareText(lastReportText))) copyText(lastReportText);
-};
-window.downloadReport = () => {
-  const blob = new Blob(['\ufeff' + lastReportText], { type: 'text/plain;charset=utf-8' });
+// Ahmed, 2026-12-19: reports must share/download as an IMAGE, not text.
+// Render the .report-sheet (with the app CSS inlined) via SVG foreignObject
+// to a canvas -> PNG. PDF embeds that image in a real PDF file.
+async function reportCanvas() {
+  const sheet = document.querySelector('.report-sheet');
+  if (!sheet) throw new Error('no report');
+  const w = Math.ceil(sheet.getBoundingClientRect().width) || 380;
+  const clone = sheet.cloneNode(true);
+  clone.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
+  clone.style.width = w + 'px'; clone.style.margin = '0'; clone.style.boxShadow = 'none';
+  let css = '';
+  for (const sh of document.styleSheets) { try { for (const r of sh.cssRules) css += r.cssText + '\n'; } catch {} }
+  const style = document.createElement('style'); style.textContent = css; clone.prepend(style);
+  const dir = document.documentElement.dir || 'rtl';
+  const wrap = document.createElement('div');
+  wrap.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml'); wrap.setAttribute('dir', dir);
+  wrap.appendChild(clone);
+  // Measure height in a hidden host first (foreignObject needs explicit size).
+  const host = document.createElement('div');
+  host.style.cssText = `position:fixed;left:-9999px;top:0;width:${w}px;visibility:hidden`;
+  host.appendChild(wrap.cloneNode(true)); document.body.appendChild(host);
+  const h = Math.ceil(host.firstChild.getBoundingClientRect().height) || 600;
+  host.remove();
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><foreignObject width="100%" height="100%">${new XMLSerializer().serializeToString(wrap)}</foreignObject></svg>`;
+  const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
+  try {
+    const img = new Image();
+    await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url; });
+    const scale = 2, canvas = document.createElement('canvas');
+    canvas.width = w * scale; canvas.height = h * scale;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    return canvas;
+  } finally { URL.revokeObjectURL(url); }
+}
+const canvasBlob = (canvas, type, q) => new Promise((res) => canvas.toBlob(res, type, q));
+function saveBlob(blob, name) {
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = 'rabbit-hub-report.txt';
-  a.click();
-  URL.revokeObjectURL(a.href);
+  a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+const reportName = (ext) => `rabbit-hub-report-${new Date().toISOString().slice(0, 10)}.${ext}`;
+window.shareReport = async () => {
+  try {
+    const blob = await canvasBlob(await reportCanvas(), 'image/png');
+    const file = new File([blob], reportName('png'), { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file] }); return;
+    }
+    saveBlob(blob, reportName('png')); toast(t('download'));
+  } catch (e) { if (!e || e.name !== 'AbortError') toast(t('serverError')); }
+};
+window.downloadReport = async () => {
+  try { saveBlob(await canvasBlob(await reportCanvas(), 'image/png'), reportName('png')); }
+  catch { toast(t('serverError')); }
+};
+window.downloadReportPdf = async () => {
+  try {
+    const canvas = await reportCanvas();
+    const jpg = new Uint8Array(await (await canvasBlob(canvas, 'image/jpeg', 0.92)).arrayBuffer());
+    const pw = 595, ph = Math.round(pw * canvas.height / canvas.width);
+    const enc = new TextEncoder(); const parts = []; let len = 0;
+    const push = (x) => { const b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); len += b.length; };
+    const offsets = [];
+    push('%PDF-1.4\n');
+    const obj = (n, body) => { offsets[n] = len; push(`${n} 0 obj\n`); if (typeof body === 'function') body(); else push(body); push('\nendobj\n'); };
+    obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+    obj(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+    obj(3, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Resources << /XObject << /Im1 4 0 R >> >> /Contents 5 0 R >>`);
+    obj(4, () => { push(`<< /Type /XObject /Subtype /Image /Width ${canvas.width} /Height ${canvas.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n`); push(jpg); push('\nendstream'); });
+    const content = `q ${pw} 0 0 ${ph} 0 0 cm /Im1 Do Q`;
+    obj(5, `<< /Length ${content.length} >>\nstream\n${content}\nendstream`);
+    const xref = len;
+    push('xref\n0 6\n0000000000 65535 f \n');
+    for (let i = 1; i <= 5; i++) push(String(offsets[i]).padStart(10, '0') + ' 00000 n \n');
+    push(`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+    saveBlob(new Blob(parts, { type: 'application/pdf' }), reportName('pdf'));
+  } catch { toast(t('serverError')); }
 };
 
 // ---------------- active users (manager) ----------------
