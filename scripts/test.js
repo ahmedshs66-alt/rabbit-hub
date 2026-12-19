@@ -595,7 +595,7 @@ async function call(method, p, body, token) {
     const swJs = await (await fetch(BASE + '/sw.js')).text();
     const indexHtml = await (await fetch(BASE + '/')).text();
     check('cache-busted shell (SW v19 + versioned app.js)',
-      swJs.includes('rabbit-hub-v20-20261219-3') && /app\.js\?v=/.test(indexHtml) && /app\.js\?v=/.test(swJs));
+      swJs.includes('rabbit-hub-v21-20261219-4') && /app\.js\?v=/.test(indexHtml) && /app\.js\?v=/.test(swJs));
 
     // ----- shift filter: الكل / صباحي / مسائي / ليلي (Ahmed, 2026-12-15) -----
     // Manager token is a morning-shift session; add an evening movement via
@@ -709,11 +709,12 @@ async function call(method, p, body, token) {
       appJsWa.includes('تبليغ على جروب المخزن') && appJsWa.includes('notifyGroup') &&
       appJsWa.includes('showWhatsappGroups') && appJsWa.includes('_lastGroupLink') &&
       appJsWa.includes('pasteInGroup'));
-    check('report export: PNG download, image-file share, real PDF (no .txt)',
-      appJsWa.includes('reportCanvas') && appJsWa.includes("canvasBlob(await reportCanvas(), 'image/png')") &&
+    check('report export: manual canvas PNG (no foreignObject taint), image share + PNG download fallback, real PDF',
+      appJsWa.includes('reportCanvas') && appJsWa.includes("canvasBlob(reportCanvas(), 'image/png')") &&
+      !appJsWa.includes('<foreignObject') &&
       appJsWa.includes('navigator.canShare({ files: [file] })') &&
-      appJsWa.includes("type: 'application/pdf'") && appJsWa.includes('downloadReportPdf()') &&
-      !appJsWa.includes('rabbit-hub-report.txt'));
+      appJsWa.includes("saveBlob(blob, reportName('png')); toast(t('download'));") &&
+      appJsWa.includes("type: 'application/pdf'") && appJsWa.includes('downloadReportPdf()'));
     check('notify without copying: second button via share sheet, both options kept (ar/en)',
       appJsWa.includes('تبليغ من غير نسخ') && appJsWa.includes('Notify without copying') &&
       appJsWa.includes('notifyNoCopy') && appJsWa.includes('window.notifyShare') &&

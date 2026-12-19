@@ -1687,65 +1687,215 @@ function reportActions() {
   </div>`;
 }
 // Ahmed, 2026-12-19: reports must share/download as an IMAGE, not text.
-// Render the .report-sheet (with the app CSS inlined) via SVG foreignObject
-// to a canvas -> PNG. PDF embeds that image in a real PDF file.
-async function reportCanvas() {
+// NOTE: SVG foreignObject taints the canvas in Chrome (incl. Android), so
+// canvas.toBlob() throws SecurityError — that was the «حصلت مشكلة» toast.
+// So the report is drawn MANUALLY on a canvas from the .report-sheet DOM:
+// no SVG, no external resources, nothing to taint the canvas.
+function reportCanvas() {
   const sheet = document.querySelector('.report-sheet');
   if (!sheet) throw new Error('no report');
-  const w = Math.ceil(sheet.getBoundingClientRect().width) || 380;
-  const clone = sheet.cloneNode(true);
-  clone.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
-  clone.style.width = w + 'px'; clone.style.margin = '0'; clone.style.boxShadow = 'none';
-  let css = '';
-  for (const sh of document.styleSheets) { try { for (const r of sh.cssRules) css += r.cssText + '\n'; } catch {} }
-  const style = document.createElement('style'); style.textContent = css; clone.prepend(style);
-  const dir = document.documentElement.dir || 'rtl';
-  const wrap = document.createElement('div');
-  wrap.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml'); wrap.setAttribute('dir', dir);
-  wrap.appendChild(clone);
-  // Measure height in a hidden host first (foreignObject needs explicit size).
-  const host = document.createElement('div');
-  host.style.cssText = `position:fixed;left:-9999px;top:0;width:${w}px;visibility:hidden`;
-  host.appendChild(wrap.cloneNode(true)); document.body.appendChild(host);
-  const h = Math.ceil(host.firstChild.getBoundingClientRect().height) || 600;
-  host.remove();
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><foreignObject width="100%" height="100%">${new XMLSerializer().serializeToString(wrap)}</foreignObject></svg>`;
-  const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
-  try {
-    const img = new Image();
-    await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url; });
-    const scale = 2, canvas = document.createElement('canvas');
-    canvas.width = w * scale; canvas.height = h * scale;
-    const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-    return canvas;
-  } finally { URL.revokeObjectURL(url); }
+  const rtl = document.documentElement.dir !== 'ltr';
+  const W = 900, PAD = 40, CW = W - PAD * 2;
+  const FONT = 'Tahoma, "Segoe UI", Arial, sans-serif';
+  const mctx = document.createElement('canvas').getContext('2d');
+  const clean = (s) => String(s || '').replace(/\s+/g, ' ').trim();
+  const wrap = (text, font, maxW) => {
+    mctx.font = font;
+    const lines = [];
+    for (const seg of String(text || '').split('\n')) {
+      const words = clean(seg).split(' ').filter(Boolean);
+      if (!words.length) { lines.push(''); continue; }
+      let line = '';
+      for (const word of words) {
+        const trial = line ? line + ' ' + word : word;
+        if (mctx.measureText(trial).width <= maxW || !line) line = trial;
+        else { lines.push(line); line = word; }
+      }
+      if (line) lines.push(line);
+    }
+    return lines.length ? lines : [''];
+  };
+  const rr = (ctx, x, y, w, h, r) => {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  };
+  // Draw wrapped lines; align: 'start' (rtl=right), 'center', 'end'.
+  const drawLines = (ctx, lines, x, y, w, font, color, lh, align, forceDir) => {
+    ctx.font = font; ctx.fillStyle = color; ctx.textBaseline = 'top';
+    ctx.direction = forceDir || (rtl ? 'rtl' : 'ltr');
+    lines.forEach((line, i) => {
+      let tx = x, ta = 'left';
+      if (align === 'center') { tx = x + w / 2; ta = 'center'; }
+      else if ((align === 'start') === rtl) { tx = x + w; ta = 'right'; }
+      ctx.textAlign = ta;
+      ctx.fillText(line, tx, y + i * lh);
+    });
+  };
+  const blocks = []; // {h, draw(ctx,y)}
+  const head = sheet.querySelector('.report-head');
+  if (head) {
+    const title = clean(head.querySelector('h3')?.textContent);
+    const sub = clean(head.querySelector('div')?.textContent);
+    const tLines = wrap(title, `800 40px ${FONT}`, CW);
+    const sLines = sub ? wrap(sub, `400 26px ${FONT}`, CW) : [];
+    const h = 34 + tLines.length * 50 + (sLines.length ? 6 + sLines.length * 34 : 0) + 30;
+    blocks.push({ h, draw(ctx, y) {
+      const g = ctx.createLinearGradient(0, y, W, y + h);
+      g.addColorStop(0, '#004d30'); g.addColorStop(0.7, '#009650'); g.addColorStop(1, '#8fd14f');
+      ctx.fillStyle = g; ctx.fillRect(0, y, W, h);
+      drawLines(ctx, tLines, PAD, y + 32, CW, `800 40px ${FONT}`, '#ffffff', 50, 'start');
+      if (sLines.length) drawLines(ctx, sLines, PAD, y + 38 + tLines.length * 50, CW, `400 26px ${FONT}`, 'rgba(255,255,255,.92)', 34, 'end', 'ltr');
+    } });
+  }
+  const body = sheet.querySelector('.report-body') || sheet;
+  for (const el of body.children) {
+    if (el.classList.contains('sum-boxes') || el.classList.contains('type-boxes')) {
+      const boxes = [...el.children].map((b) => ({
+        big: clean(b.querySelector('b')?.textContent), small: clean(b.querySelector('span')?.textContent),
+        bg: b.style.background || '#eef5ef', fg: b.style.color || '#006941',
+      }));
+      if (!boxes.length) continue;
+      const gap = 16, bw = (CW - gap * (boxes.length - 1)) / boxes.length, h = 118;
+      blocks.push({ h: h + 22, draw(ctx, y) {
+        boxes.forEach((b, i) => {
+          const idx = rtl ? boxes.length - 1 - i : i;
+          const x = PAD + idx * (bw + gap);
+          ctx.fillStyle = b.bg; rr(ctx, x, y, bw, h, 22); ctx.fill();
+          drawLines(ctx, [b.big], x + 6, y + 18, bw - 12, `800 44px ${FONT}`, b.fg, 52, 'center');
+          drawLines(ctx, wrap(b.small, `700 24px ${FONT}`, bw - 16), x + 8, y + 76, bw - 16, `700 24px ${FONT}`, b.fg, 30, 'center');
+        });
+      } });
+    } else if (el.tagName === 'TABLE') {
+      const rows = [...el.querySelectorAll('tr')].map((tr) => [...tr.children].map((c) => ({
+        text: c.innerHTML.split(/<br\s*\/?>/i).map((p) => clean(p.replace(/<[^>]*>/g, ''))).join('\n'),
+        head: c.tagName === 'TH', num: c.classList.contains('num'),
+      })));
+      if (!rows.length) continue;
+      const cols = Math.max(...rows.map((r) => r.length));
+      const weights = Array.from({ length: cols }, (_, i) => {
+        const maxLen = Math.max(3, ...rows.map((r) => clean((r[i] || {}).text).length));
+        return Math.min(2.3, Math.max(0.85, Math.sqrt(maxLen) / 2.2));
+      });
+      const wSum = weights.reduce((a, b) => a + b, 0);
+      const colW = weights.map((wgt) => (CW * wgt) / wSum);
+      const laid = rows.map((r) => {
+        const cells = r.map((c, i) => wrap(c.text, `${c.head ? 700 : c.num ? 700 : 400} 26px ${FONT}`, colW[i] - 20));
+        return { r, cells, h: Math.max(...cells.map((l) => l.length)) * 34 + 22 };
+      });
+      const h = laid.reduce((a, r) => a + r.h, 0);
+      blocks.push({ h: h + 22, draw(ctx, y) {
+        let cy = y;
+        laid.forEach(({ r, cells, h: rh }, ri) => {
+          if (r[0] && r[0].head) { ctx.fillStyle = '#006941'; ctx.fillRect(PAD, cy, CW, rh); }
+          else if (ri % 2 === 0) { ctx.fillStyle = '#f4faf5'; ctx.fillRect(PAD, cy, CW, rh); }
+          let x = rtl ? PAD + CW : PAD;
+          cells.forEach((lines, i) => {
+            const cx = rtl ? x - colW[i] : x;
+            drawLines(ctx, lines, cx + 10, cy + 11, colW[i] - 20,
+              `${r[i].head ? 700 : r[i].num ? 700 : 400} 26px ${FONT}`,
+              r[i].head ? '#ffffff' : '#22302a', 34, r[i].num ? 'center' : 'start', r[i].num ? 'ltr' : undefined);
+            x += rtl ? -colW[i] : colW[i];
+          });
+          ctx.strokeStyle = '#e3ece5'; ctx.beginPath(); ctx.moveTo(PAD, cy + rh); ctx.lineTo(PAD + CW, cy + rh); ctx.stroke();
+          cy += rh;
+        });
+      } });
+    } else if (el.classList.contains('bar-row')) {
+      const label = clean(el.querySelector('.lbl')?.textContent);
+      const val = clean(el.querySelector('.val')?.textContent);
+      const pct = Math.min(100, Math.max(0, parseFloat(el.querySelector('.bar-fill')?.style.width) || 0));
+      const h = 52;
+      blocks.push({ h, draw(ctx, y) {
+        const labelW = 250, valW = 80, trackW = CW - labelW - valW - 24;
+        const labelX = rtl ? PAD + CW - labelW : PAD;
+        const valX = rtl ? PAD : PAD + CW - valW;
+        const trackX = rtl ? PAD + valW + 12 : PAD + labelW + 12;
+        drawLines(ctx, wrap(label, `600 25px ${FONT}`, labelW), labelX, y + 6, labelW, `600 25px ${FONT}`, '#22302a', 32, 'start');
+        ctx.fillStyle = '#e7f2e9'; rr(ctx, trackX, y + 8, trackW, 26, 13); ctx.fill();
+        const fw = Math.max(0, (trackW * pct) / 100);
+        if (fw > 4) { ctx.fillStyle = '#009650'; rr(ctx, rtl ? trackX + trackW - fw : trackX, y + 8, fw, 26, 13); ctx.fill(); }
+        drawLines(ctx, [val], valX, y + 6, valW, `800 26px ${FONT}`, '#006941', 32, 'center');
+      } });
+    } else if (el.classList.contains('total-bar')) {
+      const label = clean(el.querySelector('span')?.textContent);
+      const val = clean(el.querySelector('b')?.textContent);
+      const h = 76;
+      blocks.push({ h: h + 20, draw(ctx, y) {
+        ctx.fillStyle = '#006941'; rr(ctx, PAD, y, CW, h, 20); ctx.fill();
+        drawLines(ctx, [label], PAD + 24, y + 20, CW - 200, `800 30px ${FONT}`, '#ffffff', 38, 'start');
+        drawLines(ctx, [val], PAD + 24, y + 18, CW - 48, `800 34px ${FONT}`, '#ffffff', 40, 'end');
+      } });
+    } else if (el.tagName === 'H3') {
+      const lines = wrap(el.textContent, `800 32px ${FONT}`, CW);
+      blocks.push({ h: lines.length * 42 + 14, draw(ctx, y) {
+        drawLines(ctx, lines, PAD, y + 6, CW, `800 32px ${FONT}`, '#006941', 42, 'start');
+      } });
+    } else {
+      const text = clean(el.textContent);
+      if (!text) continue;
+      const lines = wrap(text, `400 26px ${FONT}`, CW);
+      blocks.push({ h: lines.length * 36 + 14, draw(ctx, y) {
+        drawLines(ctx, lines, PAD, y + 4, CW, `400 26px ${FONT}`, '#44586b', 36, 'start');
+      } });
+    }
+  }
+  const foot = sheet.querySelector('.report-foot');
+  if (foot) {
+    const lines = wrap(foot.textContent, `400 23px ${FONT}`, CW);
+    blocks.push({ h: lines.length * 32 + 44, draw(ctx, y) {
+      ctx.strokeStyle = '#e3ece5'; ctx.beginPath(); ctx.moveTo(PAD, y + 8); ctx.lineTo(PAD + CW, y + 8); ctx.stroke();
+      drawLines(ctx, lines, PAD, y + 24, CW, `400 23px ${FONT}`, '#6b7a70', 32, 'center');
+    } });
+  }
+  const H = blocks.reduce((a, b) => a + b.h, 0) + 16;
+  const scale = Math.min(1, 14000 / H);
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(W * scale); canvas.height = Math.round(H * scale);
+  const ctx = canvas.getContext('2d');
+  ctx.scale(scale, scale);
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
+  let y = 0;
+  for (const b of blocks) { b.draw(ctx, y); y += b.h; }
+  return canvas;
 }
-const canvasBlob = (canvas, type, q) => new Promise((res) => canvas.toBlob(res, type, q));
+const canvasBlob = (canvas, type, q) => new Promise((res, rej) => {
+  try { canvas.toBlob((b) => (b && b.size ? res(b) : rej(new Error('empty image'))), type, q); }
+  catch (e) { rej(e); }
+});
+const reportPng = () => canvasBlob(reportCanvas(), 'image/png');
 function saveBlob(blob, name) {
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
 const reportName = (ext) => `rabbit-hub-report-${new Date().toISOString().slice(0, 10)}.${ext}`;
 window.shareReport = async () => {
-  try {
-    const blob = await canvasBlob(await reportCanvas(), 'image/png');
-    const file = new File([blob], reportName('png'), { type: 'image/png' });
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      await navigator.share({ files: [file] }); return;
-    }
-    saveBlob(blob, reportName('png')); toast(t('download'));
-  } catch (e) { if (!e || e.name !== 'AbortError') toast(t('serverError')); }
+  let blob;
+  try { blob = await reportPng(); }
+  catch { // last resort: never leave him with only an error toast
+    saveBlob(new Blob([lastReportText], { type: 'text/plain;charset=utf-8' }), reportName('txt'));
+    toast(t('download')); return;
+  }
+  const file = new File([blob], reportName('png'), { type: 'image/png' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); return; }
+    catch (e) { if (e && e.name === 'AbortError') return; /* fall through to download */ }
+  }
+  saveBlob(blob, reportName('png')); toast(t('download'));
 };
 window.downloadReport = async () => {
-  try { saveBlob(await canvasBlob(await reportCanvas(), 'image/png'), reportName('png')); }
-  catch { toast(t('serverError')); }
+  try { saveBlob(await reportPng(), reportName('png')); }
+  catch {
+    saveBlob(new Blob([lastReportText], { type: 'text/plain;charset=utf-8' }), reportName('txt'));
+    toast(t('download'));
+  }
 };
 window.downloadReportPdf = async () => {
   try {
-    const canvas = await reportCanvas();
+    const canvas = reportCanvas();
     const jpg = new Uint8Array(await (await canvasBlob(canvas, 'image/jpeg', 0.92)).arrayBuffer());
     const pw = 595, ph = Math.round(pw * canvas.height / canvas.width);
     const enc = new TextEncoder(); const parts = []; let len = 0;
@@ -1764,7 +1914,7 @@ window.downloadReportPdf = async () => {
     for (let i = 1; i <= 5; i++) push(String(offsets[i]).padStart(10, '0') + ' 00000 n \n');
     push(`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
     saveBlob(new Blob(parts, { type: 'application/pdf' }), reportName('pdf'));
-  } catch { toast(t('serverError')); }
+  } catch { try { saveBlob(await reportPng(), reportName('png')); toast(t('download')); } catch { toast(t('serverError')); } }
 };
 
 // ---------------- active users (manager) ----------------
