@@ -594,8 +594,8 @@ async function call(method, p, body, token) {
       appJsSave.includes('if (savingHandover || handoverSaved) return'));
     const swJs = await (await fetch(BASE + '/sw.js')).text();
     const indexHtml = await (await fetch(BASE + '/')).text();
-    check('cache-busted shell (SW v17 + versioned app.js)',
-      swJs.includes('rabbit-hub-v17-20261217-6') && /app\.js\?v=/.test(indexHtml) && /app\.js\?v=/.test(swJs));
+    check('cache-busted shell (SW v18 + versioned app.js)',
+      swJs.includes('rabbit-hub-v18-20261219-1') && /app\.js\?v=/.test(indexHtml) && /app\.js\?v=/.test(swJs));
 
     // ----- shift filter: الكل / صباحي / مسائي / ليلي (Ahmed, 2026-12-15) -----
     // Manager token is a morning-shift session; add an evening movement via
@@ -637,6 +637,33 @@ async function call(method, p, body, token) {
       appJsShift.includes('allShifts') && appJsShift.includes('الكل') && appJsShift.includes('All') &&
       appJsShift.includes("shiftFilterRow('home')") && appJsShift.includes("shiftFilterRow('dashboard')") &&
       appJsShift.includes("shiftFilterRow('log')") && appJsShift.includes('statLabel'));
+
+    // Regression (Ahmed, 2026-12-19): the shift selector is VIEW ONLY.
+    // Viewing another shift (ليلي while actually on the open shift) must
+    // not stamp new movements with the viewed shift; the server stamps
+    // the actual open shift by Cairo time and ignores any client-sent
+    // shift/viewShift/shiftFilter. The selector still filters logs.
+    const healthView = (await call('GET', '/api/health')).data;
+    const recShift = healthView.openShifts[0];
+    const viewShift = ['morning', 'evening', 'night'].find((x) => x !== recShift);
+    const viewTok = (await call('POST', '/api/login',
+      { username: 'ahmed', pin: '123456', shift: recShift })).data.token;
+    r = await call('POST', '/api/movements',
+      { type: 'receipt', area: 'حلوان', batteries: { N: 1 }, devices: {}, force: true,
+        shift: viewShift, viewShift, shiftFilter: viewShift }, viewTok);
+    check('view-only selector: movement stamped with open shift, not viewed shift',
+      r.status === 201 && r.data.movement.shift === recShift && r.data.movement.shift !== viewShift,
+      JSON.stringify({ recShift, viewShift, got: r.data.movement && r.data.movement.shift }));
+    const viewMvId = r.data.movement.id;
+    const logView = (await call('GET', '/api/log?shift=' + viewShift, null, token)).data;
+    const logRec = (await call('GET', '/api/log?shift=' + recShift, null, token)).data;
+    check('view-only selector: log filter still filters by viewed shift',
+      !logView.items.some((i) => i.id === viewMvId) &&
+      logRec.items.some((i) => i.id === viewMvId) &&
+      logView.items.every((i) => i.shift === viewShift));
+    check('view-only selector: frontend setShiftFilter touches filter state only',
+      appJsShift.includes('window.setShiftFilter = (v, screen) => { state.shiftFilter = v; render(screen); }') &&
+      appJsShift.includes('VIEW ONLY'));
 
 
     // ----- WhatsApp group link per area (Ahmed, 2026-12-15) -----

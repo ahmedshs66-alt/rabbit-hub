@@ -459,6 +459,9 @@ function guessShift(open) {
 function showLogin(openShifts) {
   state.screen = 'login';
   const sel = guessShift(openShifts);
+  // Only shifts open now can be picked at login, so nobody starts a
+  // session stamped with a closed shift by accident (Ahmed, 2026-12-19).
+  const shiftOpts = openShifts && openShifts.length ? openShifts : ['morning', 'evening', 'night'];
   app.innerHTML = `<div class="splash">${langBtn()}
     <div class="brand">RABBIT MOBILITY</div>
     <img src="/icon-512.png" alt="" style="width:96px;height:96px">
@@ -469,7 +472,7 @@ function showLogin(openShifts) {
       ${pwField('li-pin', t('password'))}
       <div class="field"><label>${t('shift')}</label>
         <div class="select-box"><select id="li-shift">
-          ${['morning', 'evening', 'night'].map((s) => `<option value="${s}" ${s === sel ? 'selected' : ''}>${t(s)}</option>`).join('')}
+          ${shiftOpts.map((s) => `<option value="${s}" ${s === sel ? 'selected' : ''}>${t(s)}</option>`).join('')}
         </select></div></div>
       <button class="btn" id="li-btn" onclick="doLogin()">${t('login')}</button>
     </div></div>`;
@@ -626,7 +629,10 @@ function backRow(title, target = 'home') {
   return `<div class="back-row"><h2>${title}</h2><button class="back-btn" onclick="go('${target}')">${t('back')} ${state.lang === 'ar' ? '→' : '←'}</button></div>`;
 }
 
-// Shift selector: الكل / صباحي / مسائي / ليلي — default current shift (Ahmed, 2026-12-15).
+// Shift selector: الكل / صباحي / مسائي / ليلي — default current shift
+// (Ahmed, 2026-12-15). VIEW ONLY (2026-12-19): it filters numbers/logs
+// and is never sent with a record; the server stamps the actual open
+// shift by Cairo time.
 function currentShiftFilter() {
   if (!state.shiftFilter) state.shiftFilter = state.shift || 'all';
   return state.shiftFilter;
