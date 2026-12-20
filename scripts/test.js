@@ -396,6 +396,14 @@ async function call(method, p, body, token) {
       r.data.rows.every((m) => m.type === 'maintenance' &&
         Object.values(m.batteries).every((v) => v === 0)),
       JSON.stringify(r.data.summary));
+    // Ahmed 2026-12-20: devices report shows المستلم من فريق الصيانة
+    // (count+types only; not in rows, operations unchanged).
+    r = await call('GET', `/api/report?from=${from}&to=${to}&type=devices&movement=both`, null, token);
+    check('devices report: maintenance summary, not in rows/ops',
+      r.data.summary.maintenanceDevices.n === 4 && r.data.summary.maintenanceTotal === 4 &&
+      r.data.rows.every((m) => m.type !== 'maintenance') &&
+      r.data.summary.operations === r.data.rows.length,
+      JSON.stringify(r.data.summary));
     const appJs = await (await fetch(BASE + '/app.js')).text();
     check('reports UI: maintenance item filter present',
       appJs.includes('applyReportType') && appJs.includes("value=\"batteries\"") &&
@@ -595,7 +603,7 @@ async function call(method, p, body, token) {
     const swJs = await (await fetch(BASE + '/sw.js')).text();
     const indexHtml = await (await fetch(BASE + '/')).text();
     check('cache-busted shell (SW v19 + versioned app.js)',
-      swJs.includes('rabbit-hub-v21-20261219-4') && /app\.js\?v=/.test(indexHtml) && /app\.js\?v=/.test(swJs));
+      swJs.includes('rabbit-hub-v22-20261220-1') && /app\.js\?v=/.test(indexHtml) && /app\.js\?v=/.test(swJs));
 
     // ----- shift filter: الكل / صباحي / مسائي / ليلي (Ahmed, 2026-12-15) -----
     // Manager token is a morning-shift session; add an evening movement via

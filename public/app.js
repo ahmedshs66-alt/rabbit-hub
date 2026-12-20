@@ -121,7 +121,7 @@ const I18N = {
     outsideWarehouse: 'انت بره محيط المخزن، الدخول من المخزن بس',
     emptyCounts: 'دخل عدد واحد على الأقل', invalidFields: 'راجع البيانات: كلمة المرور 6 أرقام',
     usernameTaken: 'اسم المستخدم ده موجود قبل كده', serverError: 'حصلت مشكلة، جرب تاني',
-    received: 'تم استلام', delivered: 'تم تسليم', maintReceived: 'تم الاستلام من فريق الصيانة',
+    received: 'تم استلام', delivered: 'تم تسليم', maintReceived: 'تم الاستلام من فريق الصيانة', maintShort: 'من الصيانة', maintRow: 'المستلم من الصيانة',
     handoverMsg: 'تسليم شفت', confirmDelete: 'تمسح المستخدم ده؟',
     gettingLocation: 'بحدد موقعك عشان الدخول…',
   },
@@ -241,7 +241,7 @@ const I18N = {
     outsideWarehouse: 'You are outside the warehouse radius',
     emptyCounts: 'Enter at least one count', invalidFields: 'Check fields: password is 6 digits',
     usernameTaken: 'That username already exists', serverError: 'Something went wrong, try again',
-    received: 'Received', delivered: 'Delivered', maintReceived: 'Received from maintenance team',
+    received: 'Received', delivered: 'Delivered', maintReceived: 'Received from maintenance team', maintShort: 'From maintenance', maintRow: 'Received from maintenance',
     handoverMsg: 'Shift handover', confirmDelete: 'Delete this user?',
     gettingLocation: 'Getting your location to sign in…',
   },
@@ -1620,6 +1620,7 @@ window.runReport = async () => {
 
   const s = data.summary;
   const isMaint = type === 'maintenance';
+  const isDevices = type === 'devices';
   const showB = isMaint ? movement !== 'devices' : type !== 'devices';
   const showD = isMaint ? movement !== 'batteries' : type !== 'batteries';
   const detailRows = data.rows.map((m) => {
@@ -1643,6 +1644,7 @@ window.runReport = async () => {
     `${reportHeading} — ${period}`,
     `${t('todayReceipt')}: ${s.receiptTotal} (${countsText(s.receiptBatteries, BATT)} ${countsText(s.receiptDevices, DEV)})`.trim(),
     `${t('todayDelivery')}: ${s.deliveryTotal} (${countsText(s.deliveryBatteries, BATT)} ${countsText(s.deliveryDevices, DEV)})`.trim(),
+    ...(isDevices ? [`${t('maintRow')}: ${s.maintenanceTotal} (${countsText(s.maintenanceDevices, DEV)})`.trim()] : []),
     `${t('operations')}: ${s.operations} · ${t('netMovement')}: ${s.net}`,
   ].join('\n');
   $('#rp-out').innerHTML = `
@@ -1655,6 +1657,7 @@ window.runReport = async () => {
           <div class="sum-box" style="background:#e3f2fd;color:#1565c0"><b>${fmtNum(s.operations)}</b><span>${t('operations')}</span></div>` : `
           <div class="sum-box" style="background:#e2f5e8;color:#006941"><b>${fmtNum(s.receiptTotal)}</b><span>${t('receipt')}</span></div>
           <div class="sum-box" style="background:#efe9ff;color:#5e35b1"><b>${fmtNum(s.deliveryTotal)}</b><span>${t('delivery')}</span></div>
+          ${isDevices ? `<div class="sum-box" style="background:#e0f2f1;color:#00695c"><b>${fmtNum(s.maintenanceTotal)}</b><span>${t('maintShort')}</span></div>` : ''}
           <div class="sum-box" style="background:#e3f2fd;color:#1565c0"><b>${fmtNum(s.operations)}</b><span>${t('operations')}</span></div>`}
         </div>
         ${showB ? `<table><tr><th>${t('batteries')}</th>${BATT.map((k) => `<th class="num">${k}</th>`).join('')}</tr>
@@ -1664,7 +1667,8 @@ window.runReport = async () => {
         ${showD ? `<table><tr><th>${t('devices')}</th>${DEV.map((k) => `<th class="num">${k}</th>`).join('')}</tr>
           ${isMaint ? `<tr><td>${t('maintenance')}</td>${DEV.map((k) => `<td class="num">${fmtNum(s.maintenanceDevices[k])}</td>`).join('')}</tr>` : `
           <tr><td>${t('receipt')}</td>${DEV.map((k) => `<td class="num">${fmtNum(s.receiptDevices[k])}</td>`).join('')}</tr>
-          <tr><td>${t('delivery')}</td>${DEV.map((k) => `<td class="num">${fmtNum(s.deliveryDevices[k])}</td>`).join('')}</tr>`}</table>` : ''}
+          <tr><td>${t('delivery')}</td>${DEV.map((k) => `<td class="num">${fmtNum(s.deliveryDevices[k])}</td>`).join('')}</tr>
+          ${isDevices ? `<tr><td>${t('maintRow')}</td>${DEV.map((k) => `<td class="num">${fmtNum(s.maintenanceDevices[k])}</td>`).join('')}</tr>` : ''}`}</table>` : ''}
         <h3>${t('analytics')}</h3>
         ${isMaint ? '' : `<div class="muted">${t('netMovement')}: <b dir="ltr">${fmtNum(s.net)}</b></div>`}
         ${data.analytics.byArea.map((a) => `
