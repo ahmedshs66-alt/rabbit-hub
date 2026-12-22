@@ -20,7 +20,7 @@ const I18N = {
     handover: 'تسليم الشفت', handoverD: 'تسليم الجرد للشفت اللي بعدك',
     shiftStart: 'استلام بداية الشفت', shiftStartD: 'اللي استلمته أول الشفت',
     receiptLog: 'سجل الاستلامات', deliveryLog: 'سجل التسليمات',
-    maintFrom: 'استلمت من الصيانة', batteryCode: 'كود البطارية', faultReason: 'سبب العطل', batteryPhoto: 'صورة البطارية بكودها', takePhoto: 'صوّر البطارية', maintTo: 'سلّمت للصيانة',
+    maintFrom: 'استلمت من الصيانة', batteryCode: 'كود البطارية', faultReason: 'سبب العطل', batteryPhoto: 'صورة البطارية بكودها', takePhoto: 'صوّر البطارية', codeRead: 'اتقرأ الكود من الصورة، راجعه قبل الحفظ', codeNotRead: 'ما قدرتش أقرأ الكود من الصورة، اكتبه بإيدك', maintTo: 'سلّمت للصيانة',
     maintSent: 'تم التسليم لفريق الصيانة',
     saveShiftStart: 'حفظ بداية الشفت', newShiftStart: 'استلام بداية شفت جديد',
     shiftStartLog: 'سجل استلام بداية الشفت',
@@ -142,7 +142,7 @@ const I18N = {
     handover: 'Shift handover', handoverD: 'Hand inventory to next shift',
     shiftStart: 'Shift-start receipt', shiftStartD: 'What you received at shift start',
     receiptLog: 'Receipts log', deliveryLog: 'Deliveries log',
-    maintFrom: 'Received from maintenance', batteryCode: 'Battery code', faultReason: 'Fault reason', batteryPhoto: 'Battery photo with its code', takePhoto: 'Photograph battery', maintTo: 'Sent to maintenance',
+    maintFrom: 'Received from maintenance', batteryCode: 'Battery code', faultReason: 'Fault reason', batteryPhoto: 'Battery photo with its code', takePhoto: 'Photograph battery', codeRead: 'Code read from photo, review before saving', codeNotRead: 'Could not read the code from the photo, type it manually', maintTo: 'Sent to maintenance',
     maintSent: 'Sent to maintenance team',
     saveShiftStart: 'Save shift start', newShiftStart: 'New shift-start receipt',
     shiftStartLog: 'Shift-start log',
@@ -827,8 +827,23 @@ window.applyAreaBatteries = () => {
   updateTotals();
 };
 let batteryPhotoData = '';
-window.previewBatteryPhoto = (input) => {
+window.previewBatteryPhoto = async (input) => {
   const file = input.files?.[0]; if (!file) return;
+  // Auto-read the battery code from the photo (QR/barcode) and fill the
+  // code field for Ahmed to review before saving (2026-12-22).
+  try {
+    if ('BarcodeDetector' in window) {
+      const detector = new BarcodeDetector({ formats: ['qr_code', 'code_128', 'code_39', 'ean_13', 'upc_a'] });
+      const bitmap = await createImageBitmap(file);
+      const codes = await detector.detect(bitmap);
+      const value = codes?.[0]?.rawValue?.trim();
+      if (value) {
+        const field = $('#mv-battery-code');
+        if (field) field.value = value;
+        toast(t('codeRead'));
+      } else toast(t('codeNotRead'));
+    } else toast(t('codeNotRead'));
+  } catch { toast(t('codeNotRead')); }
   const img = new Image();
   img.onload = () => {
     const scale = Math.min(1, 900 / Math.max(img.width, img.height));

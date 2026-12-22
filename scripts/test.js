@@ -617,7 +617,7 @@ async function call(method, p, body, token) {
     const swJs = await (await fetch(BASE + '/sw.js')).text();
     const indexHtml = await (await fetch(BASE + '/')).text();
     check('cache-busted shell (SW v19 + versioned app.js)',
-      swJs.includes('rabbit-hub-v27-20261222-5') && /app\.js\?v=/.test(indexHtml) && /app\.js\?v=/.test(swJs));
+      swJs.includes('rabbit-hub-v28-20261222-6') && /app\.js\?v=/.test(indexHtml) && /app\.js\?v=/.test(swJs));
 
     // ----- shift filter: الكل / صباحي / مسائي / ليلي (Ahmed, 2026-12-15) -----
     // Manager token is a morning-shift session; add an evening movement via
@@ -949,7 +949,7 @@ async function call(method, p, body, token) {
       r.data.movement.faultReason === 'مش بتشحن' && r.data.movement.batteryPhoto.startsWith('data:image/'),
       JSON.stringify(r.data.movement));
     const appJsPhoto = await (await fetch(BASE + '/app.js')).text();
-    check('maintenance photo UI present', appJsPhoto.includes('صورة البطارية بكودها') && appJsPhoto.includes('سبب العطل') && appJsPhoto.includes('capture="environment"'));
+    check('maintenance photo UI present', appJsPhoto.includes('صورة البطارية بكودها') && appJsPhoto.includes('سبب العطل') && appJsPhoto.includes('capture="environment"') && appJsPhoto.includes('BarcodeDetector') && appJsPhoto.includes('اتقرأ الكود من الصورة'));
 
     r = await call('GET', '/api/me', null, 'bad-token');
     check('bad token rejected', r.status === 401);
