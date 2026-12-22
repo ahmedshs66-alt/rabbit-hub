@@ -617,7 +617,7 @@ async function call(method, p, body, token) {
     const swJs = await (await fetch(BASE + '/sw.js')).text();
     const indexHtml = await (await fetch(BASE + '/')).text();
     check('cache-busted shell (SW v19 + versioned app.js)',
-      swJs.includes('rabbit-hub-v26-20261222-4') && /app\.js\?v=/.test(indexHtml) && /app\.js\?v=/.test(swJs));
+      swJs.includes('rabbit-hub-v27-20261222-5') && /app\.js\?v=/.test(indexHtml) && /app\.js\?v=/.test(swJs));
 
     // ----- shift filter: الكل / صباحي / مسائي / ليلي (Ahmed, 2026-12-15) -----
     // Manager token is a morning-shift session; add an evening movement via
@@ -942,6 +942,14 @@ async function call(method, p, body, token) {
       r.data.actualGrand === 131 && r.data.grandTotal === 134, JSON.stringify(r.data.actualTotals));
     const appJsBal = await (await fetch(BASE + '/app.js')).text();
     check('balances UI present', appJsBal.includes('رصيد البطاريات') && appJsBal.includes('showBalances'));
+
+    r = await call('POST', '/api/movements', { type: 'maintenance', direction: 'to', batteries: { N: 1 }, devices: {}, batteryCode: 'NKLDGD9608', faultReason: 'مش بتشحن', batteryPhoto: 'data:image/jpeg;base64,/9j/2Q==' }, token);
+    check('maintenance battery photo+code+fault saved',
+      r.status === 201 && r.data.movement.batteryCode === 'NKLDGD9608' &&
+      r.data.movement.faultReason === 'مش بتشحن' && r.data.movement.batteryPhoto.startsWith('data:image/'),
+      JSON.stringify(r.data.movement));
+    const appJsPhoto = await (await fetch(BASE + '/app.js')).text();
+    check('maintenance photo UI present', appJsPhoto.includes('صورة البطارية بكودها') && appJsPhoto.includes('سبب العطل') && appJsPhoto.includes('capture="environment"'));
 
     r = await call('GET', '/api/me', null, 'bad-token');
     check('bad token rejected', r.status === 401);

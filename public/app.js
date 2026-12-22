@@ -20,7 +20,7 @@ const I18N = {
     handover: 'تسليم الشفت', handoverD: 'تسليم الجرد للشفت اللي بعدك',
     shiftStart: 'استلام بداية الشفت', shiftStartD: 'اللي استلمته أول الشفت',
     receiptLog: 'سجل الاستلامات', deliveryLog: 'سجل التسليمات',
-    maintFrom: 'استلمت من الصيانة', maintTo: 'سلّمت للصيانة',
+    maintFrom: 'استلمت من الصيانة', batteryCode: 'كود البطارية', faultReason: 'سبب العطل', batteryPhoto: 'صورة البطارية بكودها', takePhoto: 'صوّر البطارية', maintTo: 'سلّمت للصيانة',
     maintSent: 'تم التسليم لفريق الصيانة',
     saveShiftStart: 'حفظ بداية الشفت', newShiftStart: 'استلام بداية شفت جديد',
     shiftStartLog: 'سجل استلام بداية الشفت',
@@ -142,7 +142,7 @@ const I18N = {
     handover: 'Shift handover', handoverD: 'Hand inventory to next shift',
     shiftStart: 'Shift-start receipt', shiftStartD: 'What you received at shift start',
     receiptLog: 'Receipts log', deliveryLog: 'Deliveries log',
-    maintFrom: 'Received from maintenance', maintTo: 'Sent to maintenance',
+    maintFrom: 'Received from maintenance', batteryCode: 'Battery code', faultReason: 'Fault reason', batteryPhoto: 'Battery photo with its code', takePhoto: 'Photograph battery', maintTo: 'Sent to maintenance',
     maintSent: 'Sent to maintenance team',
     saveShiftStart: 'Save shift start', newShiftStart: 'New shift-start receipt',
     shiftStartLog: 'Shift-start log',
@@ -763,6 +763,7 @@ async function showMovement(type, existing = null) {
   const sec = SECTIONS.find((s) => s.key === type);
   const editId = existing?.id || '';
   maintDirection = existing?.direction === 'to' ? 'to' : 'from';
+  batteryPhotoData = existing?.batteryPhoto || '';
   // Embedded log (Ahmed, 2026-12-17): receipts/deliveries log inside its
   // own screen, same scope as سجل الشفت (shift filter, default current).
   let embeddedLog = '';
@@ -790,6 +791,11 @@ async function showMovement(type, existing = null) {
       <h3 style="margin-top:16px">${t('devices')}</h3>
       ${stepperRows('mv-d', DEV, existing?.devices)}
       <div class="total-bar"><span>${t('total')}</span><b id="grand-total" data-parts="mv-b:${BATT.join(',')};mv-d:${DEV.join(',')}">0</b></div>
+      ${type === 'maintenance' ? `<div class="field"><label>${t('batteryCode')}</label><input id="mv-battery-code" value="${esc(existing?.batteryCode || '')}" placeholder="NKLDGD9608"></div>
+      <div class="field"><label>${t('faultReason')}</label><input id="mv-fault" value="${esc(existing?.faultReason || '')}"></div>
+      <div class="field"><label>${t('batteryPhoto')}</label>
+        <input type="file" id="mv-photo" accept="image/*" capture="environment" onchange="previewBatteryPhoto(this)">
+        <div id="mv-photo-preview">${existing?.batteryPhoto ? `<img src="${existing.batteryPhoto}" style="max-width:100%;border-radius:12px;margin-top:8px">` : ''}</div></div>` : ''}
       <div class="field"><label>${t('notes')}</label><input id="mv-notes" value="${esc(existing?.notes || '')}"></div>
       <button class="btn" id="mv-save" onclick="saveMovement('${type}',false,'${editId}')">${existing ? t('saveChanges') : t('save')}</button>
       <div id="mv-done"></div>
@@ -820,6 +826,21 @@ window.applyAreaBatteries = () => {
   }
   updateTotals();
 };
+let batteryPhotoData = '';
+window.previewBatteryPhoto = (input) => {
+  const file = input.files?.[0]; if (!file) return;
+  const img = new Image();
+  img.onload = () => {
+    const scale = Math.min(1, 900 / Math.max(img.width, img.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    batteryPhotoData = c.toDataURL('image/jpeg', 0.72);
+    $('#mv-photo-preview').innerHTML = `<img src="${batteryPhotoData}" style="max-width:100%;border-radius:12px;margin-top:8px">`;
+    URL.revokeObjectURL(img.src);
+  };
+  img.src = URL.createObjectURL(file);
+};
 window.showMovement = showMovement;
 window.setMaintDirection = (dir) => {
   maintDirection = dir;
@@ -846,6 +867,9 @@ window.saveMovement = async (type, force, editId = '') => {
       batteries: readCounts('mv-b', BATT),
       devices: readCounts('mv-d', DEV),
       notes: $('#mv-notes').value.trim(),
+      batteryCode: $('#mv-battery-code')?.value.trim() || '',
+      faultReason: $('#mv-fault')?.value.trim() || '',
+      batteryPhoto: batteryPhotoData || '',
     };
     const { status, data } = editId
       ? await api('/movements/' + editId, { method: 'PUT', body })
@@ -1262,6 +1286,9 @@ function timelineItemHtml(i) {
           ${i.area && i.kind !== 'maintenance' ? `<b class="area">${esc(i.area)}</b>` : ''}
           <div class="detail">${detail}</div>
           ${i.kind === 'handover' ? `<div style="margin-top:6px">${handoverStatusChip(i)}</div>` : ''}
+          ${i.batteryCode ? `<div class="muted">${t('batteryCode')}: <b dir="ltr">${esc(i.batteryCode)}</b></div>` : ''}
+          ${i.faultReason ? `<div class="muted">${t('faultReason')}: ${esc(i.faultReason)}</div>` : ''}
+          ${i.batteryPhoto ? `<img src="${i.batteryPhoto}" style="max-width:100%;border-radius:12px;margin-top:8px">` : ''}
           ${i.notes ? `<div class="muted">${esc(i.notes)}</div>` : ''}
           <div class="meta"><span>${t('responsible')}: ${esc(i.byName)}${i.editedAt ? ' · ' + t('edited') : ''}</span>
           <span class="when">${w.date} · ${w.time}</span></div>
