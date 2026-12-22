@@ -404,6 +404,20 @@ async function call(method, p, body, token) {
       r.data.rows.every((m) => m.type !== 'maintenance') &&
       r.data.summary.operations === r.data.rows.length,
       JSON.stringify(r.data.summary));
+    // Ahmed 2026-12-22: maintenance report needs أجهزة وبطاريات together,
+    // and batteries/both reports must show maintenance batteries too.
+    r = await call('GET', `/api/report?from=${from}&to=${to}&type=maintenance&movement=both`, null, token);
+    check('maintenance report both: batteries+devices together',
+      r.data.item === 'both' && r.data.summary.maintenanceBatteries.N === 2 &&
+      r.data.summary.maintenanceDevices.n === 4 &&
+      r.data.summary.maintenanceTotal === r.data.summary.maintenanceBatteries.N + r.data.summary.maintenanceBatteries.S + 4,
+      JSON.stringify(r.data.summary));
+    r = await call('GET', `/api/report?from=${from}&to=${to}&type=batteries&movement=both`, null, token);
+    check('batteries report: maintenance batteries summary, not in rows/ops',
+      r.data.summary.maintenanceBatteries.N === 2 && r.data.summary.maintenanceTotal === 3 &&
+      r.data.rows.every((m) => m.type !== 'maintenance') &&
+      r.data.summary.operations === r.data.rows.length,
+      JSON.stringify(r.data.summary));
     const appJs = await (await fetch(BASE + '/app.js')).text();
     check('reports UI: maintenance item filter present',
       appJs.includes('applyReportType') && appJs.includes("value=\"batteries\"") &&
@@ -603,7 +617,7 @@ async function call(method, p, body, token) {
     const swJs = await (await fetch(BASE + '/sw.js')).text();
     const indexHtml = await (await fetch(BASE + '/')).text();
     check('cache-busted shell (SW v19 + versioned app.js)',
-      swJs.includes('rabbit-hub-v22-20261220-1') && /app\.js\?v=/.test(indexHtml) && /app\.js\?v=/.test(swJs));
+      swJs.includes('rabbit-hub-v23-20261222-1') && /app\.js\?v=/.test(indexHtml) && /app\.js\?v=/.test(swJs));
 
     // ----- shift filter: الكل / صباحي / مسائي / ليلي (Ahmed, 2026-12-15) -----
     // Manager token is a morning-shift session; add an evening movement via

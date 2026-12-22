@@ -1553,6 +1553,7 @@ window.applyReportType = () => {
   if (type === 'maintenance') {
     $('#rp-movement-label').textContent = t('item');
     sel.innerHTML = `
+          <option value="both">${t('typeBoth')}</option>
           <option value="batteries">${t('itemBatteries')}</option>
           <option value="devices">${t('itemDevices')}</option>`;
   } else {
@@ -1621,6 +1622,8 @@ window.runReport = async () => {
   const s = data.summary;
   const isMaint = type === 'maintenance';
   const isDevices = type === 'devices';
+  const isBatteries = type === 'batteries';
+  const showMaint = !isMaint && s.maintenanceTotal > 0;
   const showB = isMaint ? movement !== 'devices' : type !== 'devices';
   const showD = isMaint ? movement !== 'batteries' : type !== 'batteries';
   const detailRows = data.rows.map((m) => {
@@ -1637,14 +1640,14 @@ window.runReport = async () => {
   const areaLabel = area ? warehouseLabel(area) : '';
   const reportHeading = isMaint ? t('typeMaintenance') : (areaLabel ? `${t('reportTitle')} — ${areaLabel}` : t('reportTitle'));
   lastReportText = isMaint ? [
-    `${reportHeading} — ${movement === 'devices' ? t('itemDevices') : t('itemBatteries')} — ${period}`,
+    `${reportHeading} — ${movement === 'devices' ? t('itemDevices') : movement === 'batteries' ? t('itemBatteries') : t('typeBoth')} — ${period}`,
     `${t('total')}: ${s.maintenanceTotal} (${showB ? countsText(s.maintenanceBatteries, BATT) : ''} ${showD ? countsText(s.maintenanceDevices, DEV) : ''})`.trim(),
     `${t('operations')}: ${s.operations}`,
   ].join('\n') : [
     `${reportHeading} — ${period}`,
     `${t('todayReceipt')}: ${s.receiptTotal} (${countsText(s.receiptBatteries, BATT)} ${countsText(s.receiptDevices, DEV)})`.trim(),
     `${t('todayDelivery')}: ${s.deliveryTotal} (${countsText(s.deliveryBatteries, BATT)} ${countsText(s.deliveryDevices, DEV)})`.trim(),
-    ...(isDevices ? [`${t('maintRow')}: ${s.maintenanceTotal} (${countsText(s.maintenanceDevices, DEV)})`.trim()] : []),
+    ...(showMaint ? [`${t('maintRow')}: ${s.maintenanceTotal} (${showB ? countsText(s.maintenanceBatteries, BATT) : ''} ${showD ? countsText(s.maintenanceDevices, DEV) : ''})`.trim()] : []),
     `${t('operations')}: ${s.operations} · ${t('netMovement')}: ${s.net}`,
   ].join('\n');
   $('#rp-out').innerHTML = `
@@ -1653,22 +1656,23 @@ window.runReport = async () => {
       <div class="report-body">
         <div class="sum-boxes">
           ${isMaint ? `
-          <div class="sum-box" style="background:#e0f2f1;color:#00695c"><b>${fmtNum(s.maintenanceTotal)}</b><span>${movement === 'devices' ? t('itemDevices') : t('itemBatteries')}</span></div>
+          <div class="sum-box" style="background:#e0f2f1;color:#00695c"><b>${fmtNum(s.maintenanceTotal)}</b><span>${movement === 'devices' ? t('itemDevices') : movement === 'batteries' ? t('itemBatteries') : t('typeBoth')}</span></div>
           <div class="sum-box" style="background:#e3f2fd;color:#1565c0"><b>${fmtNum(s.operations)}</b><span>${t('operations')}</span></div>` : `
           <div class="sum-box" style="background:#e2f5e8;color:#006941"><b>${fmtNum(s.receiptTotal)}</b><span>${t('receipt')}</span></div>
           <div class="sum-box" style="background:#efe9ff;color:#5e35b1"><b>${fmtNum(s.deliveryTotal)}</b><span>${t('delivery')}</span></div>
-          ${isDevices ? `<div class="sum-box" style="background:#e0f2f1;color:#00695c"><b>${fmtNum(s.maintenanceTotal)}</b><span>${t('maintShort')}</span></div>` : ''}
+          ${showMaint ? `<div class="sum-box" style="background:#e0f2f1;color:#00695c"><b>${fmtNum(s.maintenanceTotal)}</b><span>${t('maintShort')}</span></div>` : ''}
           <div class="sum-box" style="background:#e3f2fd;color:#1565c0"><b>${fmtNum(s.operations)}</b><span>${t('operations')}</span></div>`}
         </div>
         ${showB ? `<table><tr><th>${t('batteries')}</th>${BATT.map((k) => `<th class="num">${k}</th>`).join('')}</tr>
           ${isMaint ? `<tr><td>${t('maintenance')}</td>${BATT.map((k) => `<td class="num">${fmtNum(s.maintenanceBatteries[k])}</td>`).join('')}</tr>` : `
           <tr><td>${t('receipt')}</td>${BATT.map((k) => `<td class="num">${fmtNum(s.receiptBatteries[k])}</td>`).join('')}</tr>
-          <tr><td>${t('delivery')}</td>${BATT.map((k) => `<td class="num">${fmtNum(s.deliveryBatteries[k])}</td>`).join('')}</tr>`}</table>` : ''}
+          <tr><td>${t('delivery')}</td>${BATT.map((k) => `<td class="num">${fmtNum(s.deliveryBatteries[k])}</td>`).join('')}</tr>
+          ${showMaint ? `<tr><td>${t('maintRow')}</td>${BATT.map((k) => `<td class="num">${fmtNum(s.maintenanceBatteries[k])}</td>`).join('')}</tr>` : ''}`}</table>` : ''}
         ${showD ? `<table><tr><th>${t('devices')}</th>${DEV.map((k) => `<th class="num">${k}</th>`).join('')}</tr>
           ${isMaint ? `<tr><td>${t('maintenance')}</td>${DEV.map((k) => `<td class="num">${fmtNum(s.maintenanceDevices[k])}</td>`).join('')}</tr>` : `
           <tr><td>${t('receipt')}</td>${DEV.map((k) => `<td class="num">${fmtNum(s.receiptDevices[k])}</td>`).join('')}</tr>
           <tr><td>${t('delivery')}</td>${DEV.map((k) => `<td class="num">${fmtNum(s.deliveryDevices[k])}</td>`).join('')}</tr>
-          ${isDevices ? `<tr><td>${t('maintRow')}</td>${DEV.map((k) => `<td class="num">${fmtNum(s.maintenanceDevices[k])}</td>`).join('')}</tr>` : ''}`}</table>` : ''}
+          ${showMaint ? `<tr><td>${t('maintRow')}</td>${DEV.map((k) => `<td class="num">${fmtNum(s.maintenanceDevices[k])}</td>`).join('')}</tr>` : ''}`}</table>` : ''}
         <h3>${t('analytics')}</h3>
         ${isMaint ? '' : `<div class="muted">${t('netMovement')}: <b dir="ltr">${fmtNum(s.net)}</b></div>`}
         ${data.analytics.byArea.map((a) => `
