@@ -2213,8 +2213,8 @@ async function showBalances() {
     <button class="btn" onclick="saveBalancesOpening()">${t('balancesSetOpening')}</button></div>` : '';
   window.__balancesWarehouses = data.warehouses;
   shell(`${backRow(t('balances'))}
-    <div class="card"><div class="sum-boxes"><div class="sum-box" style="background:#e0f2f1;color:#00695c"><b>${fmtNum(data.grandTotal)}</b><span>${t('balancesGrand')}</span></div>
-    ${BATT.map((k) => `<div class="sum-box"><b>${fmtNum(data.byType[k])}</b><span>${k}</span></div>`).join('')}</div>
+    <div class="card"><div class="sum-box" style="background:#e0f2f1;color:#00695c;margin-bottom:10px"><b>${fmtNum(data.grandTotal)}</b><span>${t('balancesGrand')}</span></div>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px">${BATT.map((k) => `<div class="sum-box"><b>${fmtNum(data.byType[k])}</b><span>${k}</span></div>`).join('')}</div>
     ${openingInfo}<div class="muted">${t('balancesNote')}</div>
     <table><tr><th>${t('warehouse')}</th>${BATT.map((k) => `<th class="num">${k}</th>`).join('')}<th class="num">${t('total')}</th></tr>${rows}</table></div>
     ${form}`);
