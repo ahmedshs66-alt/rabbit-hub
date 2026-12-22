@@ -617,7 +617,7 @@ async function call(method, p, body, token) {
     const swJs = await (await fetch(BASE + '/sw.js')).text();
     const indexHtml = await (await fetch(BASE + '/')).text();
     check('cache-busted shell (SW v19 + versioned app.js)',
-      swJs.includes('rabbit-hub-v23-20261222-1') && /app\.js\?v=/.test(indexHtml) && /app\.js\?v=/.test(swJs));
+      swJs.includes('rabbit-hub-v24-20261222-2') && /app\.js\?v=/.test(indexHtml) && /app\.js\?v=/.test(swJs));
 
     // ----- shift filter: الكل / صباحي / مسائي / ليلي (Ahmed, 2026-12-15) -----
     // Manager token is a morning-shift session; add an evening movement via
@@ -920,6 +920,22 @@ async function call(method, p, body, token) {
       appJsNew.includes('مطابقة الجرد') && appJsNew.includes('Inventory reconciliation') && appJsNew.includes('المطابقة بالأنواع') && appJsNew.includes('Reconciliation by type') && appJsNew.includes('recon-table') && appJsNew.includes('recon-pill matched') && appJsNew.includes('recon-pill shortage') && appJsNew.includes('recon-pill surplus') && appJsNew.includes('لسه ما عملتش جرد') && appJsNew.includes('Not counted yet') && appJsNew.includes('الجرد الحالي') && appJsNew.includes('Current inventory') && appJsNew.includes('النتيجة') && !appJsNew.includes('x.maintIn)} −') && appJsNew.includes('reconTypesUnknown') && appJsNew.includes('مفيش جرد للشفت ده النهاردة، اعمل جرد البطاريات الأول') && appJsNew.includes('inventoryUsed') &&
       appJsNew.includes('showShiftStart') && appJsNew.includes('timelineItemHtml') && appJsNew.includes('البطاريات بالأنواع') && appJsNew.includes('Batteries by type') && appJsNew.includes("stepperRows('ss-batt', BATT") && appJsNew.includes("readCounts('ss-batt', BATT)") &&
       appJsNew.includes('if (savingShiftStart || shiftStartSaved) return'));
+
+    // Battery balances: opening main 114N + Downtown 20N, deliver 100N
+    // impossible here by type rules, so use N: deliver 10, receipt 4.
+    r = await call('POST', '/api/battery-balances/opening', { balances: { 'المخزن الرئيسي': { N: 114 }, 'وسط البلد': { N: 20 } } }, token);
+    check('balances opening set', r.status === 200 && r.data.opening.balances['المخزن الرئيسي'].N === 114);
+    await new Promise((res) => setTimeout(res, 5));
+    r = await call('POST', '/api/movements', { type: 'delivery', area: 'وسط البلد', batteries: { N: 10 }, devices: {}, force: true }, token);
+    check('balances delivery created', r.status === 201);
+    r = await call('POST', '/api/movements', { type: 'receipt', area: 'وسط البلد', batteries: { N: 4 }, devices: {}, force: true }, token);
+    check('balances receipt created', r.status === 201);
+    r = await call('GET', '/api/battery-balances', null, token);
+    check('balances move between warehouses, grand total kept',
+      r.data.balances['المخزن الرئيسي'].N === 108 && r.data.balances['وسط البلد'].N === 26 &&
+      r.data.grandTotal === 134 && r.data.byType.N === 134, JSON.stringify(r.data));
+    const appJsBal = await (await fetch(BASE + '/app.js')).text();
+    check('balances UI present', appJsBal.includes('رصيد البطاريات') && appJsBal.includes('showBalances'));
 
     r = await call('GET', '/api/me', null, 'bad-token');
     check('bad token rejected', r.status === 401);

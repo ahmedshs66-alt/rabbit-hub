@@ -38,6 +38,7 @@ const I18N = {
     log: 'سجل الشفت', logD: 'كل الحركات في خط زمني',
     reports: 'التقارير', reportsD: 'تقارير وإحصائيات بالفترة',
     dashboard: 'الأرقام الحالية', dashboardD: 'ملخص شغل النهاردة',
+    balances: 'رصيد البطاريات', balancesD: 'الرئيسي والفروع وإجمالي الكل', balancesGrand: 'إجمالي البطاريات كلها', balancesOpening: 'رصيد البداية', balancesSetOpening: 'تثبيت رصيد البداية', balancesNoOpening: 'لسه ما اتثبتش رصيد بداية. المدير يدخل رصيد كل مخزن مرة واحدة، وبعدها كل استلام وتسليم هيحرك الرصيد بين المخازن.', balancesNote: 'التسليم بينقص الرئيسي ويزود الفرع، والاستلام العكس. الإجمالي ما بيتغيرش إلا من الصيانة.', warehouse: 'المخزن', savedOk: 'اتحفظ',
     users: 'المستخدمين', activeUsers: 'المسجلين دخول دلوقتي', activeUsersHint: 'اللي مسجلين دخول ونشطين على الأبلكيشن دلوقتي، بوقت الدخول وآخر نشاط.', loginTime: 'وقت الدخول', lastActivity: 'آخر نشاط', refresh: 'تحديث', noActiveUsers: 'مفيش حد مسجل دخول دلوقتي', movementsToday: 'حركات النهاردة', tapForMovements: 'دوس عليه تشوف حركاته', noMovementsToday: 'ما نفذش حركات النهاردة لسه', location: 'لوكيشن المخزن', back: 'رجوع', home: 'الرئيسية',
     changePassword: 'تغيير كلمة المرور', currentPassword: 'كلمة المرور الحالية (6 أرقام)',
     newPassword6: 'كلمة المرور الجديدة (6 أرقام)', confirmPassword: 'تأكيد كلمة المرور الجديدة',
@@ -159,6 +160,7 @@ const I18N = {
     log: 'Shift log', logD: 'All movements on a timeline',
     reports: 'Reports', reportsD: 'Reports & analytics by period',
     dashboard: 'Current numbers', dashboardD: "Today's work summary",
+    balances: 'Battery balances', balancesD: 'Main, branches and grand total', balancesGrand: 'All batteries total', balancesOpening: 'Opening balance', balancesSetOpening: 'Set opening balance', balancesNoOpening: 'No opening balance yet. A manager enters each warehouse balance once; later receipts/deliveries move it between warehouses.', balancesNote: 'Delivery lowers main and raises the branch; receipt does the opposite. The total only changes through maintenance.', warehouse: 'Warehouse', savedOk: 'Saved',
     users: 'Users', activeUsers: 'Signed in now', activeUsersHint: 'Who is signed in and active on the app right now, with login time and last activity.', loginTime: 'Login time', lastActivity: 'Last activity', refresh: 'Refresh', noActiveUsers: 'Nobody is signed in right now', movementsToday: 'Movements today', tapForMovements: 'Tap to see their movements', noMovementsToday: 'No movements executed today yet', location: 'Warehouse location', back: 'Back', home: 'Home',
     changePassword: 'Change password', currentPassword: 'Current password (6 digits)',
     newPassword6: 'New password (6 digits)', confirmPassword: 'Confirm new password',
@@ -279,7 +281,7 @@ const countsText = (o, keys) => keys.filter((k) => Number(o?.[k]) > 0).map((k) =
 // screens only (never transient edit forms — restoring a section screen
 // re-renders it fresh), restore after session auto-restore, clear on logout.
 const RESTORABLE_SCREENS = ['home', 'receipt', 'delivery', 'maintenance', 'inventory',
-  'shift-start', 'handover', 'log', 'reports', 'dashboard', 'users', 'active-users',
+  'shift-start', 'handover', 'log', 'reports', 'dashboard', 'balances', 'users', 'active-users',
   'change-password', 'location', 'whatsapp-groups', 'warehouse-locations'];
 const MANAGER_SCREENS = ['users', 'active-users', 'location', 'whatsapp-groups'];
 function persistScreen(screen) {
@@ -521,6 +523,7 @@ const SECTIONS = [
   { key: 'log', title: 'log', desc: 'logD', color: '#43a047', icon: 'list' },
   { key: 'reports', title: 'reports', desc: 'reportsD', color: '#1e88e5', icon: 'chart' },
   { key: 'dashboard', title: 'dashboard', desc: 'dashboardD', color: '#6d4c41', icon: 'gauge' },
+  { key: 'balances', title: 'balances', desc: 'balancesD', color: '#00838f', icon: 'gauge' },
 ];
 
 function clockSvg() {
@@ -2195,6 +2198,34 @@ window.shareWarehouseLocation = async (i) => {
   window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
 };
 
+// Battery balances (Ahmed 2026-12-22): main + branches, one grand total.
+async function showBalances() {
+  state.screen = 'balances';
+  shell(`${backRow(t('balances'))}<div class="card muted">…</div>`);
+  const { data } = await api('/battery-balances');
+  if (!data.ok) { shell(`${backRow(t('balances'))}<div class="card err">${t('serverError')}</div>`); return; }
+  const isManager = state.user.role === 'manager';
+  const rows = data.warehouses.map((w) => `<tr><td>${esc(w === 'المخزن الرئيسي' ? t('mainWarehouse') : warehouseLabel(w))}</td>${BATT.map((k) => `<td class="num">${fmtNum(data.balances[w][k])}</td>`).join('')}<td class="num"><b>${fmtNum(data.totals[w])}</b></td></tr>`).join('');
+  const openingInfo = data.opening ? `<div class="muted">${t('balancesOpening')}: ${fmtDateTime(data.opening.at).date} ${fmtDateTime(data.opening.at).time} · ${esc(data.opening.byName || '')}</div>` : `<div class="err">${t('balancesNoOpening')}</div>`;
+  const form = isManager ? `<div class="card"><h3>${t('balancesSetOpening')}</h3>
+    ${data.warehouses.map((w, i) => `<div class="field"><label>${esc(w === 'المخزن الرئيسي' ? t('mainWarehouse') : warehouseLabel(w))}</label>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">${BATT.map((k) => `<label>${k}<input type="number" min="0" inputmode="numeric" id="bal-${i}-${k}" value="${data.balances[w][k]}"></label>`).join('')}</div></div>`).join('')}
+    <button class="btn" onclick="saveBalancesOpening()">${t('balancesSetOpening')}</button></div>` : '';
+  window.__balancesWarehouses = data.warehouses;
+  shell(`${backRow(t('balances'))}
+    <div class="card"><div class="sum-boxes"><div class="sum-box" style="background:#e0f2f1;color:#00695c"><b>${fmtNum(data.grandTotal)}</b><span>${t('balancesGrand')}</span></div>
+    ${BATT.map((k) => `<div class="sum-box"><b>${fmtNum(data.byType[k])}</b><span>${k}</span></div>`).join('')}</div>
+    ${openingInfo}<div class="muted">${t('balancesNote')}</div>
+    <table><tr><th>${t('warehouse')}</th>${BATT.map((k) => `<th class="num">${k}</th>`).join('')}<th class="num">${t('total')}</th></tr>${rows}</table></div>
+    ${form}`);
+}
+window.saveBalancesOpening = async () => {
+  const balances = {};
+  (window.__balancesWarehouses || []).forEach((w, i) => { balances[w] = {}; BATT.forEach((k) => { balances[w][k] = Number(document.getElementById(`bal-${i}-${k}`)?.value) || 0; }); });
+  const { data } = await api('/battery-balances/opening', { method: 'POST', body: { balances } });
+  if (data.ok) { toast(t('savedOk')); showBalances(); } else toast(t('serverError'));
+};
+
 function render(screen = state.screen) {
   if (!state.user) {
     if (screen === 'setup') return showSetup();
@@ -2209,6 +2240,7 @@ function render(screen = state.screen) {
     case 'log': return showLog();
     case 'reports': return showReports();
     case 'dashboard': return showDashboard();
+    case 'balances': return showBalances();
     case 'users': return showUsers();
     case 'active-users': return showActiveUsers();
     case 'change-password': return showChangePassword();

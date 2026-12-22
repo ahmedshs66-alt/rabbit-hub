@@ -1,6 +1,6 @@
 /* Rabbit Hub service worker: cache the app shell, never cache /api. */
-const CACHE = 'rabbit-hub-v23-20261222-1';
-const SHELL = ['/', '/index.html', '/app.js?v=20261222-1', '/style.css?v=20261222-1', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png'];
+const CACHE = 'rabbit-hub-v24-20261222-2';
+const SHELL = ['/', '/index.html', '/app.js?v=20261222-2', '/style.css?v=20261222-2', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
