@@ -38,7 +38,7 @@ const I18N = {
     log: 'سجل الشفت', logD: 'كل الحركات في خط زمني',
     reports: 'التقارير', reportsD: 'تقارير وإحصائيات بالفترة',
     dashboard: 'الأرقام الحالية', dashboardD: 'ملخص شغل النهاردة',
-    balances: 'رصيد البطاريات', balancesD: 'الرئيسي والفروع وإجمالي الكل', balancesGrand: 'إجمالي البطاريات كلها', balancesOpening: 'رصيد البداية', balancesSetOpening: 'تثبيت رصيد البداية', balancesNoOpening: 'لسه ما اتثبتش رصيد بداية. المدير يدخل رصيد كل مخزن مرة واحدة، وبعدها كل استلام وتسليم هيحرك الرصيد بين المخازن.', balancesNote: 'التسليم بينقص الرئيسي ويزود الفرع، والاستلام العكس. الإجمالي ما بيتغيرش إلا من الصيانة.', warehouse: 'المخزن', savedOk: 'اتحفظ',
+    balances: 'رصيد البطاريات', balancesD: 'الرئيسي والفروع وإجمالي الكل', balancesGrand: 'إجمالي البطاريات كلها', balancesOpening: 'رصيد البداية', balancesSetOpening: 'تثبيت رصيد البداية', balancesNoOpening: 'لسه ما اتثبتش رصيد بداية. المدير يدخل رصيد كل مخزن مرة واحدة، وبعدها كل استلام وتسليم هيحرك الرصيد بين المخازن.', balancesNote: 'التسليم بينقص الرئيسي ويزود الفرع، والاستلام العكس. الإجمالي ما بيتغيرش إلا من الصيانة.', expected: 'المفروض', actualCount: 'الجرد الفعلي', result: 'النتيجة', shortage: 'عجز', surplus: 'زيادة', matched: 'مطابق', saveCount: 'حفظ الجرد الفعلي', noCountYet: 'لسه ما اتسجلش جرد فعلي', warehouse: 'المخزن', savedOk: 'اتحفظ',
     users: 'المستخدمين', activeUsers: 'المسجلين دخول دلوقتي', activeUsersHint: 'اللي مسجلين دخول ونشطين على الأبلكيشن دلوقتي، بوقت الدخول وآخر نشاط.', loginTime: 'وقت الدخول', lastActivity: 'آخر نشاط', refresh: 'تحديث', noActiveUsers: 'مفيش حد مسجل دخول دلوقتي', movementsToday: 'حركات النهاردة', tapForMovements: 'دوس عليه تشوف حركاته', noMovementsToday: 'ما نفذش حركات النهاردة لسه', location: 'لوكيشن المخزن', back: 'رجوع', home: 'الرئيسية',
     changePassword: 'تغيير كلمة المرور', currentPassword: 'كلمة المرور الحالية (6 أرقام)',
     newPassword6: 'كلمة المرور الجديدة (6 أرقام)', confirmPassword: 'تأكيد كلمة المرور الجديدة',
@@ -160,7 +160,7 @@ const I18N = {
     log: 'Shift log', logD: 'All movements on a timeline',
     reports: 'Reports', reportsD: 'Reports & analytics by period',
     dashboard: 'Current numbers', dashboardD: "Today's work summary",
-    balances: 'Battery balances', balancesD: 'Main, branches and grand total', balancesGrand: 'All batteries total', balancesOpening: 'Opening balance', balancesSetOpening: 'Set opening balance', balancesNoOpening: 'No opening balance yet. A manager enters each warehouse balance once; later receipts/deliveries move it between warehouses.', balancesNote: 'Delivery lowers main and raises the branch; receipt does the opposite. The total only changes through maintenance.', warehouse: 'Warehouse', savedOk: 'Saved',
+    balances: 'Battery balances', balancesD: 'Main, branches and grand total', balancesGrand: 'All batteries total', balancesOpening: 'Opening balance', balancesSetOpening: 'Set opening balance', balancesNoOpening: 'No opening balance yet. A manager enters each warehouse balance once; later receipts/deliveries move it between warehouses.', balancesNote: 'Delivery lowers main and raises the branch; receipt does the opposite. The total only changes through maintenance.', expected: 'Expected', actualCount: 'Actual count', result: 'Result', shortage: 'Shortage', surplus: 'Surplus', matched: 'Matched', saveCount: 'Save actual count', noCountYet: 'No actual count saved yet', warehouse: 'Warehouse', savedOk: 'Saved',
     users: 'Users', activeUsers: 'Signed in now', activeUsersHint: 'Who is signed in and active on the app right now, with login time and last activity.', loginTime: 'Login time', lastActivity: 'Last activity', refresh: 'Refresh', noActiveUsers: 'Nobody is signed in right now', movementsToday: 'Movements today', tapForMovements: 'Tap to see their movements', noMovementsToday: 'No movements executed today yet', location: 'Warehouse location', back: 'Back', home: 'Home',
     changePassword: 'Change password', currentPassword: 'Current password (6 digits)',
     newPassword6: 'New password (6 digits)', confirmPassword: 'Confirm new password',
@@ -2206,6 +2206,9 @@ async function showBalances() {
   if (!data.ok) { shell(`${backRow(t('balances'))}<div class="card err">${t('serverError')}</div>`); return; }
   const isManager = state.user.role === 'manager';
   const rows = data.warehouses.map((w) => `<tr><td>${esc(w === 'المخزن الرئيسي' ? t('mainWarehouse') : warehouseLabel(w))}</td>${BATT.map((k) => `<td class="num">${fmtNum(data.balances[w][k])}</td>`).join('')}<td class="num"><b>${fmtNum(data.totals[w])}</b></td></tr>`).join('');
+  const resultCell = (expected, actual) => actual === null || actual === undefined ? `<span class="muted">—</span>` : actual === expected ? `<b style="color:#008c46">${t('matched')}</b>` : actual < expected ? `<b style="color:#c80000">${t('shortage')} ${fmtNum(expected - actual)}</b>` : `<b style="color:#dc7800">${t('surplus')} ${fmtNum(actual - expected)}</b>`;
+  const varianceRows = data.warehouses.map((w) => `<tr><td>${esc(w === 'المخزن الرئيسي' ? t('mainWarehouse') : warehouseLabel(w))}</td><td class="num">${fmtNum(data.totals[w])}</td><td class="num">${data.actualTotals?.[w] === null || data.actualTotals?.[w] === undefined ? '—' : fmtNum(data.actualTotals[w])}</td><td>${resultCell(data.totals[w], data.actualTotals?.[w])}</td></tr>`).join('')
+    + `<tr><td><b>${t('total')}</b></td><td class="num"><b>${fmtNum(data.grandTotal)}</b></td><td class="num"><b>${data.actualGrand === null || data.actualGrand === undefined ? '—' : fmtNum(data.actualGrand)}</b></td><td>${resultCell(data.grandTotal, data.actualGrand)}</td></tr>`;
   const openingInfo = data.opening ? `<div class="muted">${t('balancesOpening')}: ${fmtDateTime(data.opening.at).date} ${fmtDateTime(data.opening.at).time} · ${esc(data.opening.byName || '')}</div>` : `<div class="err">${t('balancesNoOpening')}</div>`;
   const form = isManager ? `<div class="card"><h3>${t('balancesSetOpening')}</h3>
     ${data.warehouses.map((w, i) => `<div class="field"><label>${esc(w === 'المخزن الرئيسي' ? t('mainWarehouse') : warehouseLabel(w))}</label>
@@ -2216,9 +2219,22 @@ async function showBalances() {
     <div class="card"><div class="sum-box" style="background:#e0f2f1;color:#00695c;margin-bottom:10px"><b>${fmtNum(data.grandTotal)}</b><span>${t('balancesGrand')}</span></div>
     <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px">${BATT.map((k) => `<div class="sum-box"><b>${fmtNum(data.byType[k])}</b><span>${k}</span></div>`).join('')}</div>
     ${openingInfo}<div class="muted">${t('balancesNote')}</div>
-    <table><tr><th>${t('warehouse')}</th>${BATT.map((k) => `<th class="num">${k}</th>`).join('')}<th class="num">${t('total')}</th></tr>${rows}</table></div>
+    <table><tr><th>${t('warehouse')}</th>${BATT.map((k) => `<th class="num">${k}</th>`).join('')}<th class="num">${t('total')}</th></tr>${rows}</table>
+    <h3>${t('result')}</h3>
+    ${data.counts ? `<div class="muted">${t('actualCount')}: ${fmtDateTime(data.counts.at).date} ${fmtDateTime(data.counts.at).time} · ${esc(data.counts.byName || '')}</div>` : `<div class="muted">${t('noCountYet')}</div>`}
+    <table><tr><th>${t('warehouse')}</th><th class="num">${t('expected')}</th><th class="num">${t('actualCount')}</th><th>${t('result')}</th></tr>${varianceRows}</table></div>
+    ${isManager ? `<div class="card"><h3>${t('saveCount')}</h3>
+      ${data.warehouses.map((w, i) => `<div class="field"><label>${esc(w === 'المخزن الرئيسي' ? t('mainWarehouse') : warehouseLabel(w))}</label>
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">${BATT.map((k) => `<label>${k}<input type="number" min="0" inputmode="numeric" id="cnt-${i}-${k}" value="${data.counts?.counts?.[w]?.[k] ?? data.balances[w][k]}"></label>`).join('')}</div></div>`).join('')}
+      <button class="btn" onclick="saveBalancesCounts()">${t('saveCount')}</button></div>` : ''}
     ${form}`);
 }
+window.saveBalancesCounts = async () => {
+  const counts = {};
+  (window.__balancesWarehouses || []).forEach((w, i) => { counts[w] = {}; BATT.forEach((k) => { counts[w][k] = Number(document.getElementById(`cnt-${i}-${k}`)?.value) || 0; }); });
+  const { data } = await api('/battery-balances/counts', { method: 'POST', body: { counts } });
+  if (data.ok) { toast(t('savedOk')); showBalances(); } else toast(t('serverError'));
+};
 window.saveBalancesOpening = async () => {
   const balances = {};
   (window.__balancesWarehouses || []).forEach((w, i) => { balances[w] = {}; BATT.forEach((k) => { balances[w][k] = Number(document.getElementById(`bal-${i}-${k}`)?.value) || 0; }); });
