@@ -2244,7 +2244,7 @@ window.shareWarehouseLocation = async (i) => {
 // shift link, English place/type names, linked to Rabbit Hub movements,
 // plus our movement log with time and responsible person.
 const FOLLOWUP_PLACES = [
-  ['المخزن الرئيسي', 'Main'], ['المعادي / زهراء', 'Maadi'], ['وسط البلد', 'Downtown'],
+  ['المخزن الرئيسي', 'Main'], ['الصيانة', 'Maintenance'], ['المعادي / زهراء', 'Maadi'], ['وسط البلد', 'Downtown'],
   ['مصر الجديدة', 'Masr El Gedida'], ['حلوان', 'Helwan'], ['المقطم', 'Mokattam'], ['الرحاب', 'Rehab'],
 ];
 const FOLLOWUP_TYPES = [['Y', 'Yimi'], ['S', 'Kuickwheel Super S'], ['C', 'Kuickwheel C'], ['N', 'Navy']];
