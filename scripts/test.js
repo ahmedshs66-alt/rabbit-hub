@@ -617,7 +617,7 @@ async function call(method, p, body, token) {
     const swJs = await (await fetch(BASE + '/sw.js')).text();
     const indexHtml = await (await fetch(BASE + '/')).text();
     check('cache-busted shell (SW v19 + versioned app.js)',
-      swJs.includes('rabbit-hub-v29-20261222-7') && /app\.js\?v=/.test(indexHtml) && /app\.js\?v=/.test(swJs));
+      swJs.includes('rabbit-hub-v30-20261224-1') && /app\.js\?v=/.test(indexHtml) && /app\.js\?v=/.test(swJs));
 
     // ----- shift filter: الكل / صباحي / مسائي / ليلي (Ahmed, 2026-12-15) -----
     // Manager token is a morning-shift session; add an evening movement via
@@ -934,6 +934,13 @@ async function call(method, p, body, token) {
     check('balances move between warehouses, grand total kept',
       r.data.balances['المخزن الرئيسي'].N === 108 && r.data.balances['وسط البلد'].N === 26 &&
       r.data.grandTotal === 134 && r.data.byType.N === 134, JSON.stringify(r.data));
+    check('follow-up movement totals: delivery in to branch, receipt out of branch',
+      r.data.movementTotals['وسط البلد'].N.in === 10 && r.data.movementTotals['وسط البلد'].N.out === 4 &&
+      r.data.movementTotals['المخزن الرئيسي'].N.out === 10 && r.data.movementTotals['المخزن الرئيسي'].N.in === 4,
+      JSON.stringify(r.data.movementTotals));
+    check('follow-up movement log has time and responsible',
+      Array.isArray(r.data.movementLog) && r.data.movementLog.length >= 2 &&
+      !!r.data.movementLog[0].at && !!r.data.movementLog[0].byName, JSON.stringify(r.data.movementLog));
     r = await call('POST', '/api/battery-balances/counts', { counts: { 'المخزن الرئيسي': { N: 100 }, 'وسط البلد': { N: 31 } } }, token);
     check('balances actual count saved', r.status === 200);
     r = await call('GET', '/api/battery-balances', null, token);
@@ -941,7 +948,7 @@ async function call(method, p, body, token) {
       r.data.actualTotals['المخزن الرئيسي'] === 100 && r.data.actualTotals['وسط البلد'] === 31 &&
       r.data.actualGrand === 131 && r.data.grandTotal === 134, JSON.stringify(r.data.actualTotals));
     const appJsBal = await (await fetch(BASE + '/app.js')).text();
-    check('balances UI present', appJsBal.includes('رصيد البطاريات') && appJsBal.includes('showBalances'));
+    check('follow-up UI present', appJsBal.includes('متابعة البطاريات') && appJsBal.includes('البطاريات - الموجود الآن') && appJsBal.includes('الحركة من البداية (داخل / خارج)') && appJsBal.includes('كشف الحركة — بالوقت والمسؤول') && appJsBal.includes('Masr El Gedida') && appJsBal.includes('Kuickwheel Super S'));
 
     r = await call('POST', '/api/movements', { type: 'maintenance', direction: 'to', batteries: { N: 1 }, devices: {}, batteryCode: 'NKLDGD9608', faultReason: 'مش بتشحن', batteryPhoto: 'data:image/jpeg;base64,/9j/2Q==' }, token);
     check('maintenance battery photo+code+fault saved',
