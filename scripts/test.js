@@ -617,7 +617,7 @@ async function call(method, p, body, token) {
     const swJs = await (await fetch(BASE + '/sw.js')).text();
     const indexHtml = await (await fetch(BASE + '/')).text();
     check('cache-busted shell (SW v19 + versioned app.js)',
-      swJs.includes('rabbit-hub-v31-20261224-2') && /app\.js\?v=/.test(indexHtml) && /app\.js\?v=/.test(swJs));
+      swJs.includes('rabbit-hub-v32-20261224-3') && /app\.js\?v=/.test(indexHtml) && /app\.js\?v=/.test(swJs));
 
     // ----- shift filter: الكل / صباحي / مسائي / ليلي (Ahmed, 2026-12-15) -----
     // Manager token is a morning-shift session; add an evening movement via
@@ -956,7 +956,7 @@ async function call(method, p, body, token) {
       r.data.grandTotal === 134 && r.data.movementTotals['وسط البلد'].N.in === 10 &&
       Array.isArray(r.data.movementLog) && r.data.movementLog.length >= 2, JSON.stringify(r.data.movementLog));
     const appJsBal = await (await fetch(BASE + '/app.js')).text();
-    check('follow-up UI present', appJsBal.includes('متابعة البطاريات') && appJsBal.includes('البطاريات - الموجود الآن') && appJsBal.includes('الحركة من البداية (داخل / خارج)') && appJsBal.includes('كشف الحركة — بالوقت والمسؤول') && appJsBal.includes('Masr El Gedida') && appJsBal.includes('Kuickwheel Super S'));
+    check('follow-up UI present', appJsBal.includes('متابعة البطاريات') && appJsBal.includes('saveOfficialSnapshot') && appJsBal.includes('البطاريات - الموجود الآن') && appJsBal.includes('الحركة من البداية (داخل / خارج)') && appJsBal.includes('كشف الحركة — بالوقت والمسؤول') && appJsBal.includes('Masr El Gedida') && appJsBal.includes('Kuickwheel Super S'));
 
     r = await call('POST', '/api/movements', { type: 'maintenance', direction: 'to', batteries: { N: 1 }, devices: {}, batteryCode: 'NKLDGD9608', faultReason: 'مش بتشحن', batteryPhoto: 'data:image/jpeg;base64,/9j/2Q==' }, token);
     check('maintenance battery photo+code+fault saved',

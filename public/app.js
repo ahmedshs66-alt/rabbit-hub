@@ -2264,7 +2264,10 @@ async function showBalances() {
     <div class="muted">للمدير فقط. الحفظ بيثبت الأرقام الحالية كلقطة جديدة، والحركات اللي بعدها تحدث الجدولين.</div>
     ${FOLLOWUP_PLACES.map(([w, label], i) => `<div class="field"><label dir="ltr" style="text-align:left">${label}</label>
       <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">${FOLLOWUP_TYPES.map(([k, tl]) => `<label>${tl}<input type="number" min="0" inputmode="numeric" id="bal-${i}-${k}" value="${data.balances[w][k]}"></label>`).join('')}</div></div>`).join('')}
-    <button class="btn" onclick="saveBalancesOpening()">تثبيت اللقطة</button></div>` : '';
+    <button class="btn" onclick="saveBalancesOpening()">تثبيت اللقطة</button>
+    <div class="field" style="margin-top:14px"><label>لقطة متابعة رسمية (لصق)</label>
+    <textarea id="official-snapshot" dir="ltr" rows="4" placeholder='{"balances":{"Main":{"Yimi":0,"Kuickwheel Super S":0,"Kuickwheel C":0,"Navy":0}},"movement":{"Main":{"Yimi":[0,0]}}}'></textarea></div>
+    <button class="btn secondary" onclick="saveOfficialSnapshot()">تثبيت اللقطة الرسمية</button></div>` : '';
   window.__balancesWarehouses = FOLLOWUP_PLACES.map(([w]) => w);
   window.__movementTotals = data.movementTotals || {};
   shell(`${backRow(t('balances'))}
@@ -2285,6 +2288,26 @@ window.saveBalancesOpening = async () => {
   const balances = {};
   (window.__balancesWarehouses || []).forEach((w, i) => { balances[w] = {}; BATT.forEach((k) => { balances[w][k] = Number(document.getElementById(`bal-${i}-${k}`)?.value) || 0; }); });
   const { data } = await api('/battery-balances/opening', { method: 'POST', body: { balances, movementBaseline: window.__movementTotals || {} } });
+  if (data.ok) { toast(t('savedOk')); showBalances(); } else toast(t('serverError'));
+};
+
+// Official متابعة snapshot paste (manager): balances + movement in/out by
+// English place/type names, so both tables match the official link exactly
+// at transfer time; Rabbit Hub movements after it apply on top.
+window.saveOfficialSnapshot = async () => {
+  let parsed;
+  try { parsed = JSON.parse(document.getElementById('official-snapshot')?.value || ''); }
+  catch { toast('النص مش مظبوط'); return; }
+  const balances = {}; const movementBaseline = {};
+  for (const [w, label] of FOLLOWUP_PLACES) {
+    balances[w] = {}; movementBaseline[w] = {};
+    for (const [k, tl] of FOLLOWUP_TYPES) {
+      balances[w][k] = Number(parsed.balances?.[label]?.[tl]) || 0;
+      const mv = parsed.movement?.[label]?.[tl] || [0, 0];
+      movementBaseline[w][k] = { in: Number(mv[0]) || 0, out: Number(mv[1]) || 0 };
+    }
+  }
+  const { data } = await api('/battery-balances/opening', { method: 'POST', body: { balances, movementBaseline } });
   if (data.ok) { toast(t('savedOk')); showBalances(); } else toast(t('serverError'));
 };
 
