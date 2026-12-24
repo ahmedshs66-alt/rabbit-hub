@@ -809,7 +809,7 @@ async function showMovement(type, existing = null) {
 // unrestricted areas (حلوان، الرحاب) show all types. Devices untouched.
 window.applyAreaBatteries = () => {
   const area = $('#mv-area')?.value;
-  const allowed = area ? allowedBatteries(area) : BATT;
+  const allowed = area && state.user?.role !== 'manager' ? allowedBatteries(area) : BATT;
   for (const k of BATT) {
     const row = document.querySelector(`[data-stepper="mv-b-${k}"]`);
     const input = document.getElementById(`mv-b-${k}`);
@@ -820,7 +820,7 @@ window.applyAreaBatteries = () => {
   }
   const hint = $('#mv-batt-hint');
   if (hint) {
-    hint.textContent = area && AREA_BATTERIES[area]
+    hint.textContent = area && AREA_BATTERIES[area] && state.user?.role !== 'manager'
       ? `${t('areaBatteriesOnly')}: ${allowed.join(' + ')} ${t('onlyWord')}`
       : '';
   }

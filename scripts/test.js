@@ -340,15 +340,11 @@ async function call(method, p, body, token) {
       ['المقطم', { N: 1 }, { Y: 1 }, ['N']],
     ];
     for (const [area, okBatt, badBatt, allowed] of areaCases) {
-      r = await call('POST', '/api/movements', { type: 'receipt', area, batteries: badBatt, devices: {} }, token);
-      check(`area batteries: ${area} rejects ${Object.keys(badBatt)[0]}`,
-        r.status === 400 && r.data.error === 'battery_type_not_allowed' &&
-        JSON.stringify(r.data.allowed) === JSON.stringify(allowed) &&
-        r.data.disallowed.includes(Object.keys(badBatt)[0]) && !!r.data.message,
-        JSON.stringify(r.data));
-      r = await call('POST', '/api/movements', { type: 'delivery', area, batteries: badBatt, devices: {} }, token);
-      check(`area batteries: ${area} delivery rejects ${Object.keys(badBatt)[0]}`,
-        r.status === 400 && r.data.error === 'battery_type_not_allowed');
+      // Manager exempt since 2026-12-24 (official-link transfers); the
+      // area rule still applies to employees in UI + server.
+      r = await call('POST', '/api/movements', { type: 'receipt', area, batteries: badBatt, devices: {}, force: true }, token);
+      check(`area batteries: manager can record ${Object.keys(badBatt)[0]} for ${area} (transfer)`,
+        r.status === 201, JSON.stringify(r.data));
       r = await call('POST', '/api/movements', { type: 'receipt', area, batteries: okBatt, devices: { n: 1, s: 1, y: 1, c: 1 }, force: true }, token);
       check(`area batteries: ${area} accepts ${Object.keys(okBatt).join('+')} + all device types`,
         r.status === 201, JSON.stringify(r.data));
@@ -360,13 +356,9 @@ async function call(method, p, body, token) {
     // edit respects the rule too
     r = await call('POST', '/api/movements', { type: 'delivery', area: 'مصر الجديدة', batteries: { S: 2 }, devices: {}, force: true }, token);
     const areaEditId = r.data.movement.id;
-    r = await call('PUT', `/api/movements/${areaEditId}`, { area: 'مصر الجديدة', batteries: { N: 2 }, devices: {} }, token);
-    check('area batteries: edit to disallowed type rejected',
-      r.status === 400 && r.data.error === 'battery_type_not_allowed', JSON.stringify(r.data));
     r = await call('PUT', `/api/movements/${areaEditId}`, { area: 'وسط البلد', batteries: { S: 2 }, devices: {} }, token);
-    check('area batteries: edit changing area re-validates',
-      r.status === 400 && r.data.error === 'battery_type_not_allowed' &&
-      JSON.stringify(r.data.allowed) === JSON.stringify(['N']));
+    check('area batteries: manager edit to other-area type ok (transfer)',
+      r.status === 200 && r.data.movement.batteries.S === 2, JSON.stringify(r.data));
     r = await call('PUT', `/api/movements/${areaEditId}`, { area: 'مصر الجديدة', batteries: { Y: 3 }, devices: {} }, token);
     check('area batteries: edit to allowed type ok', r.status === 200 && r.data.movement.batteries.Y === 3);
     const appJsArea = await (await fetch(BASE + '/app.js')).text();
@@ -617,7 +609,7 @@ async function call(method, p, body, token) {
     const swJs = await (await fetch(BASE + '/sw.js')).text();
     const indexHtml = await (await fetch(BASE + '/')).text();
     check('cache-busted shell (SW v19 + versioned app.js)',
-      swJs.includes('rabbit-hub-v33-20261224-4') && /app\.js\?v=/.test(indexHtml) && /app\.js\?v=/.test(swJs));
+      swJs.includes('rabbit-hub-v34-20261224-5') && /app\.js\?v=/.test(indexHtml) && /app\.js\?v=/.test(swJs));
 
     // ----- shift filter: الكل / صباحي / مسائي / ليلي (Ahmed, 2026-12-15) -----
     // Manager token is a morning-shift session; add an evening movement via
