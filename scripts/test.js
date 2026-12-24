@@ -617,7 +617,7 @@ async function call(method, p, body, token) {
     const swJs = await (await fetch(BASE + '/sw.js')).text();
     const indexHtml = await (await fetch(BASE + '/')).text();
     check('cache-busted shell (SW v19 + versioned app.js)',
-      swJs.includes('rabbit-hub-v30-20261224-1') && /app\.js\?v=/.test(indexHtml) && /app\.js\?v=/.test(swJs));
+      swJs.includes('rabbit-hub-v31-20261224-2') && /app\.js\?v=/.test(indexHtml) && /app\.js\?v=/.test(swJs));
 
     // ----- shift filter: الكل / صباحي / مسائي / ليلي (Ahmed, 2026-12-15) -----
     // Manager token is a morning-shift session; add an evening movement via
@@ -947,6 +947,14 @@ async function call(method, p, body, token) {
     check('balances variance: main shortage 8, branch surplus 5, grand shortage 3',
       r.data.actualTotals['المخزن الرئيسي'] === 100 && r.data.actualTotals['وسط البلد'] === 31 &&
       r.data.actualGrand === 131 && r.data.grandTotal === 134, JSON.stringify(r.data.actualTotals));
+    // Refreshing the snapshot must not erase the movement log (Ahmed
+    // 2026-12-24): log is independent of the snapshot timestamp.
+    r = await call('POST', '/api/battery-balances/opening', { balances: { 'المخزن الرئيسي': { N: 108 }, 'وسط البلد': { N: 26 } }, movementBaseline: { 'المخزن الرئيسي': { N: { in: 4, out: 10 } }, 'وسط البلد': { N: { in: 10, out: 4 } } } }, token);
+    check('snapshot refresh saved', r.status === 200);
+    r = await call('GET', '/api/battery-balances', null, token);
+    check('snapshot refresh keeps balances, movement totals and log',
+      r.data.grandTotal === 134 && r.data.movementTotals['وسط البلد'].N.in === 10 &&
+      Array.isArray(r.data.movementLog) && r.data.movementLog.length >= 2, JSON.stringify(r.data.movementLog));
     const appJsBal = await (await fetch(BASE + '/app.js')).text();
     check('follow-up UI present', appJsBal.includes('متابعة البطاريات') && appJsBal.includes('البطاريات - الموجود الآن') && appJsBal.includes('الحركة من البداية (داخل / خارج)') && appJsBal.includes('كشف الحركة — بالوقت والمسؤول') && appJsBal.includes('Masr El Gedida') && appJsBal.includes('Kuickwheel Super S'));
 
