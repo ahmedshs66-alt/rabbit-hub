@@ -8,125 +8,216 @@
 <link rel="icon" href="/icon-192.png">
 <style>
 *{box-sizing:border-box;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif}
-body{margin:0;min-height:100vh;background:linear-gradient(180deg,#006941 0%,#2e9e6b 45%,#cfe8b8 100%);padding:18px 14px 40px;color:#173d2a}
+body{margin:0;min-height:100vh;background:linear-gradient(180deg,#006941,#2e9e6b 45%,#cfe8b8);padding:14px 12px 34px;color:#173d2a}
 .wrap{max-width:560px;margin:0 auto}
-.test{background:#fff3cd;border:2px solid #e6c34a;color:#6b5410;border-radius:16px;padding:12px 16px;font-weight:700;text-align:center;margin-bottom:14px;font-size:15px;line-height:1.7}
-.card{background:#fff;border-radius:26px;padding:22px 18px 24px;box-shadow:0 10px 30px rgba(0,60,35,.25)}
-h1{margin:0;font-size:27px;color:#006941}
-.sub{color:#6d8577;margin:6px 0 18px;font-size:15px}
-label{display:block;font-weight:700;margin:16px 2px 8px;font-size:16px}
-input[type=text],select,textarea{width:100%;border:2px solid #cfe3d4;border-radius:14px;padding:14px;font-size:17px;background:#fbfefb;color:#173d2a;outline:none}
+.test{background:#fff3cd;border:2px solid #e6c34a;color:#6b5410;border-radius:14px;padding:9px 12px;font-weight:700;text-align:center;margin-bottom:12px;font-size:14px}
+.card{background:#fff;border-radius:24px;padding:18px 16px 20px;box-shadow:0 10px 30px rgba(0,60,35,.25)}
+h1{margin:0;font-size:24px;color:#006941}
+.sub{color:#6d8577;margin:4px 0 14px;font-size:14px}
+.steps{display:flex;gap:8px;margin-bottom:16px}
+.stepdot{flex:1;text-align:center;padding:9px 4px;border-radius:12px;background:#eef5ef;color:#6d8577;font-weight:800;font-size:14px}
+.stepdot.on{background:#00965a;color:#fff}
+label{display:block;font-weight:700;margin:12px 2px 7px;font-size:15px}
+input[type=text],select,textarea{width:100%;border:2px solid #cfe3d4;border-radius:13px;padding:12px;font-size:16px;background:#fbfefb;color:#173d2a;outline:none}
 input:focus,select:focus,textarea:focus{border-color:#00a65a}
-.sec{border-radius:14px;color:#fff;font-weight:800;font-size:19px;padding:12px 16px;margin:24px 0 6px;display:flex;justify-content:space-between;align-items:center}
-.sec small{font-weight:600;font-size:13px;opacity:.92}
-.sec.in{background:#00965a}.sec.out{background:#7b4bb7}.sec.bal{background:#0b6e99}.sec.dev{background:#455a64}
-.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:10px}
-.cell{border:2px solid #cfe3d4;border-radius:16px;padding:10px 6px 12px;text-align:center;background:#fff}
-.cell b{display:block;font-size:21px;margin-bottom:8px}
-.cell.in b{color:#00965a}.cell.out b{color:#7b4bb7}.cell.bal b{color:#0b6e99}.cell.dev b{color:#455a64}
-.cell input{width:100%;border:none;text-align:center;font-size:20px;font-weight:700;outline:none;background:transparent;color:#173d2a;direction:ltr}
-button{width:100%;border:none;border-radius:18px;background:#00a65a;color:#fff;font-size:20px;font-weight:800;padding:17px;margin-top:26px;cursor:pointer}
-button:disabled{background:#8fc7a8;cursor:default}
-.err{display:none;background:#fdecec;border:2px solid #f2b8b8;color:#8c2b2b;border-radius:14px;padding:12px 14px;margin-top:16px;font-weight:700;line-height:1.7}
-.done{display:none;background:#e9f7ee;border:2px solid #9fd8b4;border-radius:18px;padding:18px;margin-top:20px;line-height:2;font-size:16px}
-.done h2{margin:0 0 6px;color:#006941;font-size:22px}
-.again{background:#eef5ef;color:#006941;border:2px solid #bcdcc6}
-.foot{text-align:center;color:#eafff2;margin-top:18px;font-size:13px;opacity:.95}
+table{width:100%;border-collapse:separate;border-spacing:6px;margin-top:4px}
+th{font-size:17px;color:#006941;padding:4px}
+td.lbl{font-weight:800;font-size:15px;white-space:nowrap;padding:6px 2px;width:31%}
+td input{width:100%;border:2px solid #cfe3d4;border-radius:11px;padding:11px 2px;text-align:center;font-size:17px;font-weight:700;outline:none;background:#fbfefb;color:#173d2a;direction:ltr}
+td input:focus{border-color:#00a65a}
+.hint{color:#7b9182;font-size:13px;margin:2px 2px 0}
+.btns{display:flex;gap:10px;margin-top:20px}
+button{flex:1;border:none;border-radius:16px;background:#00a65a;color:#fff;font-size:18px;font-weight:800;padding:15px 8px;cursor:pointer}
+button.back{background:#eef5ef;color:#006941;border:2px solid #bcdcc6}
+button:disabled{background:#8fc7a8}
+.err{display:none;background:#fdecec;border:2px solid #f2b8b8;color:#8c2b2b;border-radius:13px;padding:11px 13px;margin-top:14px;font-weight:700;line-height:1.7}
+.msg{background:#f4faf5;border:2px solid #cfe3d4;border-radius:16px;padding:16px;white-space:pre-line;line-height:1.95;font-size:17px;font-weight:600}
+.done h2{margin:0 0 10px;color:#006941;font-size:22px}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+.actions button{font-size:16px;padding:14px 6px}
+.wa{background:#25d366;color:#07351a}
+.copyb{background:#0b6e99}
+.saveb{background:#455a64}
+.again{background:#eef5ef;color:#006941;border:2px solid #bcdcc6;grid-column:1/-1}
+.toast{display:none;text-align:center;font-weight:800;color:#006941;margin-top:12px}
+.foot{text-align:center;color:#eafff2;margin-top:16px;font-size:13px}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <div class="test">نسخة تجريبية للتجربة فقط<br>الإرسال هنا لا يحرك الرصيد ولا يسمع في الشيت</div>
+  <div class="test">نسخة تجريبية — الإرسال لا يحرك الرصيد ولا يسمع في الشيت</div>
   <div class="card">
     <h1>استلام وتسليم البطاريات</h1>
     <div class="sub">المخازن الفرعية — من غير رقم سري</div>
-    <form id="f" novalidate>
+    <div class="steps">
+      <div class="stepdot on" id="dot1">1 الحركة</div>
+      <div class="stepdot" id="dot2">2 رصيد المخزن</div>
+      <div class="stepdot" id="dot3">3 مراجعة</div>
+    </div>
+
+    <section id="step1">
       <label for="name">اسم المسؤول</label>
       <input type="text" id="name" placeholder="اكتب اسمك" autocomplete="name">
       <label for="wh">المخزن</label>
       <select id="wh">
         <option value="">اختار المخزن</option>
-        <option>المقطم</option>
-        <option>وسط البلد</option>
-        <option>مصر الجديدة</option>
-        <option>المعادي / زهراء</option>
+        <option>المقطم</option><option>وسط البلد</option>
+        <option>مصر الجديدة</option><option>المعادي / زهراء</option>
       </select>
-      <div class="sec in"><span>استلام</span><small>سيب الخانة فاضية لو مفيش</small></div>
-      <div class="grid" id="gin"></div>
-      <div class="sec out"><span>تسليم</span><small>سيب الخانة فاضية لو مفيش</small></div>
-      <div class="grid" id="gout"></div>
-      <div class="sec dev"><span>أجهزة استلام</span><small>بالأنواع</small></div>
-      <div class="grid" id="gdevin"></div>
-      <div class="sec dev"><span>أجهزة تسليم</span><small>بالأنواع</small></div>
-      <div class="grid" id="gdevout"></div>
-      <div class="sec bal"><span>رصيد المخزن بعد الحركة</span><small>توتال البطاريات</small></div>
-      <div class="grid" id="gbal"></div>
-      <div class="sec dev"><span>أجهزة توزيع</span><small>بالأنواع</small></div>
-      <div class="grid" id="gdist"></div>
-      <div class="sec dev"><span>أجهزة صيانة</span><small>بالأنواع</small></div>
-      <div class="grid" id="gmaint"></div>
+      <table id="tmove"></table>
+      <div class="hint">سيب الخانة فاضية لو مفيش</div>
+      <div class="btns"><button type="button" id="to2">التالي: رصيد المخزن</button></div>
+    </section>
+
+    <section id="step2" hidden>
+      <table id="tbal"></table>
+      <div class="hint">رصيد البطاريات توتال المخزن بعد الحركة، والأجهزة توزيع وصيانة بالأنواع</div>
       <label for="notes">ملاحظات</label>
       <textarea id="notes" rows="2" placeholder="اختياري"></textarea>
-      <div class="err" id="err"></div>
-      <button type="submit" id="send">إرسال</button>
-    </form>
-    <div class="done" id="done">
+      <div class="btns">
+        <button type="button" class="back" id="back1">رجوع</button>
+        <button type="button" id="to3">مراجعة قبل الإرسال</button>
+      </div>
+    </section>
+
+    <section id="step3" hidden>
+      <div class="msg" id="review"></div>
+      <div class="btns">
+        <button type="button" class="back" id="edit">تعديل</button>
+        <button type="button" id="send">إرسال</button>
+      </div>
+    </section>
+
+    <section id="done" class="done" hidden>
       <h2>✓ وصلت الحركة (تجريبي)</h2>
-      <div id="summary"></div>
-      <button type="button" class="again" id="again">تسجيل حركة جديدة</button>
-    </div>
+      <div class="msg" id="finalmsg"></div>
+      <div class="actions">
+        <button type="button" class="wa" id="sharewa">مشاركة واتساب</button>
+        <button type="button" class="copyb" id="copy">نسخ الرسالة</button>
+        <button type="button" class="saveb" id="save">حفظ الرسالة</button>
+        <button type="button" class="copyb" id="share">مشاركة</button>
+        <button type="button" class="again" id="again">تسجيل حركة جديدة</button>
+      </div>
+      <div class="toast" id="toast"></div>
+    </section>
+
+    <div class="err" id="err"></div>
   </div>
   <div class="foot">Rabbit Hub — Created by Ahmed Abou Hussein</div>
 </div>
 <script>
 const TYPES=['S','C','N','Y'];
-function cells(id,kind){
-  const g=document.getElementById(id);
-  TYPES.forEach(t=>{
-    const d=document.createElement('div');d.className='cell '+kind;
-    d.innerHTML='<b>'+t+'</b><input inputmode="numeric" pattern="[0-9]*" placeholder="0" data-kind="'+kind+'" data-type="'+t+'">';
-    g.appendChild(d);
+const ROWS_MOVE=[['in','استلام بطاريات'],['out','تسليم بطاريات'],['devin','استلام أجهزة'],['devout','تسليم أجهزة']];
+const ROWS_BAL=[['bal','رصيد بطاريات'],['dist','أجهزة توزيع'],['maint','أجهزة صيانة']];
+function build(id,rows){
+  const t=document.getElementById(id);
+  let h='<tr><th></th>'+TYPES.map(x=>'<th>'+x+'</th>').join('')+'</tr>';
+  rows.forEach(([kind,label])=>{
+    h+='<tr><td class="lbl">'+label+'</td>'+TYPES.map(x=>
+      '<td><input inputmode="numeric" pattern="[0-9]*" placeholder="0" data-kind="'+kind+'" data-type="'+x+'" aria-label="'+label+' '+x+'"></td>').join('')+'</tr>';
   });
+  t.innerHTML=h;
 }
-cells('gin','in');cells('gout','out');cells('gdevin','devin');cells('gdevout','devout');cells('gbal','bal');cells('gdist','dist');cells('gmaint','maint');
-const norm=s=>String(s||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).trim();
-document.querySelectorAll('.cell input').forEach(i=>{
+build('tmove',ROWS_MOVE);build('tbal',ROWS_BAL);
+const norm=s=>String(s||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
+document.querySelectorAll('td input').forEach(i=>{
   i.addEventListener('input',()=>{i.value=norm(i.value).replace(/[^0-9]/g,'').slice(0,4);});
 });
 const err=document.getElementById('err');
-document.getElementById('f').addEventListener('submit',e=>{
-  e.preventDefault();
-  const name=document.getElementById('name').value.trim();
-  const wh=document.getElementById('wh').value;
-  const notes=document.getElementById('notes').value.trim();
-  const vals={in:{},out:{},devin:{},devout:{},bal:{},dist:{},maint:{}};let total=0,bad=false,balTyped=0;
-  document.querySelectorAll('.cell input').forEach(i=>{
-    const v=i.value===''?0:Number(i.value);
-    if(!Number.isInteger(v)||v<0||v>9999)bad=true;
-    vals[i.dataset.kind][i.dataset.type]=v;if(['in','out','devin','devout'].includes(i.dataset.kind))total+=v;if(i.dataset.kind==='bal'&&i.value!=='')balTyped++;
+function showErr(m){err.textContent=m;err.style.display=m?'block':'none';if(m)err.scrollIntoView({behavior:'smooth',block:'center'});}
+function vals(){
+  const v={};let moveTotal=0,balTyped=0;
+  document.querySelectorAll('td input').forEach(i=>{
+    v[i.dataset.kind]=v[i.dataset.kind]||{};
+    const n=i.value===''?0:Number(i.value);
+    v[i.dataset.kind][i.dataset.type]=n;
+    if(['in','out','devin','devout'].includes(i.dataset.kind))moveTotal+=n;
+    if(i.dataset.kind==='bal'&&i.value!=='')balTyped++;
   });
-  let msg='';
-  if(!name)msg='اكتب اسم المسؤول الأول.';
-  else if(!wh)msg='اختار المخزن الأول.';
-  else if(bad)msg='في عدد مش مظبوط، راجع الأرقام.';
-  else if(total===0)msg='اكتب عدد واحد على الأقل في استلام أو تسليم البطاريات أو الأجهزة.';
-  else if(balTyped===0)msg='اكتب رصيد المخزن بعد الحركة، حتى لو نوع واحد بس.';
-  if(msg){err.textContent=msg;err.style.display='block';err.scrollIntoView({behavior:'smooth',block:'center'});return;}
-  err.style.display='none';
-  const line=(label,o)=>{const p=TYPES.filter(t=>o[t]>0).map(t=>o[t]+' '+t);return p.length?label+': '+p.join(' + '):null;};
-  const parts=['المسؤول: '+name,'المخزن: '+wh,line('تم استلام',vals.in),line('تم تسليم',vals.out),line('أجهزة استلام',vals.devin),line('أجهزة تسليم',vals.devout),line('رصيد المخزن',vals.bal)||'رصيد المخزن: 0',line('أجهزة توزيع',vals.dist),line('أجهزة صيانة',vals.maint),notes?'ملاحظات: '+notes:null,'دي تجربة بس، الرصيد ما اتحركش والشيت ما سمعش.'].filter(Boolean);
-  document.getElementById('summary').innerHTML=parts.map(p=>p.replace(/</g,'&lt;')).join('<br>');
-  const btn=document.getElementById('send');btn.disabled=true;btn.textContent='✓ اتبعتت (تجريبي)';
-  const done=document.getElementById('done');done.style.display='block';
-  done.scrollIntoView({behavior:'smooth',block:'center'});
-});
-document.getElementById('again').addEventListener('click',()=>{
-  document.getElementById('f').reset();
-  document.querySelectorAll('.cell input').forEach(i=>i.value='');
-  const btn=document.getElementById('send');btn.disabled=false;btn.textContent='إرسال';
-  document.getElementById('done').style.display='none';
+  return{v,moveTotal,balTyped};
+}
+function go(n){
+  [1,2,3].forEach(k=>{
+    document.getElementById('step'+k).hidden=k!==n;
+    document.getElementById('dot'+k).classList.toggle('on',k===n);
+  });
+  document.getElementById('done').hidden=true;
+  showErr('');window.scrollTo({top:0,behavior:'smooth'});
+}
+function message(){
+  const{v}=vals();
+  const wh=document.getElementById('wh').value;
+  const name=document.getElementById('name').value.trim();
+  const notes=document.getElementById('notes').value.trim();
+  const lines=[];
+  const block=(title,kind,unit)=>{
+    const p=TYPES.filter(t=>v[kind][t]>0);
+    if(p.length){lines.push(title);p.forEach(t=>lines.push(v[kind][t]+' '+unit+' '+t));}
+  };
+  block('تم استلام','in','بطارية');
+  block('تم تسليم','out','بطارية');
+  block('تم استلام أجهزة','devin','جهاز');
+  block('تم تسليم أجهزة','devout','جهاز');
+  lines.push('رصيد المخزن');
+  const bal=TYPES.filter(t=>v.bal[t]>0);
+  if(bal.length)bal.forEach(t=>lines.push(v.bal[t]+' '+t));else lines.push('0');
+  TYPES.filter(t=>v.dist[t]>0).forEach(t=>lines.push(v.dist[t]+' جهاز '+t+' توزيع'));
+  TYPES.filter(t=>v.maint[t]>0).forEach(t=>lines.push(v.maint[t]+' جهاز '+t+' صيانة'));
+  if(notes)lines.push('ملاحظات: '+notes);
+  lines.push('المسؤول: '+name+' — '+wh);
+  return lines.join('\n');
+}
+document.getElementById('to2').onclick=()=>{
+  if(!document.getElementById('name').value.trim())return showErr('اكتب اسم المسؤول الأول.');
+  if(!document.getElementById('wh').value)return showErr('اختار المخزن الأول.');
+  if(vals().moveTotal===0)return showErr('اكتب عدد واحد على الأقل في استلام أو تسليم البطاريات أو الأجهزة.');
+  go(2);
+};
+document.getElementById('back1').onclick=()=>go(1);
+document.getElementById('to3').onclick=()=>{
+  if(vals().balTyped===0)return showErr('اكتب رصيد المخزن بعد الحركة، حتى لو نوع واحد بس.');
+  document.getElementById('review').textContent=message();
+  go(3);
+};
+document.getElementById('edit').onclick=()=>go(1);
+let finalText='';
+document.getElementById('send').onclick=e=>{
+  finalText=message();
+  e.target.disabled=true;e.target.textContent='✓ اتبعتت (تجريبي)';
+  document.getElementById('step3').hidden=true;
+  document.getElementById('finalmsg').textContent=finalText;
+  document.getElementById('done').hidden=false;
   window.scrollTo({top:0,behavior:'smooth'});
-});
+};
+function toast(m){const t=document.getElementById('toast');t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',2600);}
+async function copyText(){
+  try{await navigator.clipboard.writeText(finalText);toast('✓ اتنسخت الرسالة، الصقها في جروب المخزن');}
+  catch(_){
+    const ta=document.createElement('textarea');ta.value=finalText;document.body.appendChild(ta);
+    ta.select();document.execCommand('copy');ta.remove();toast('✓ اتنسخت الرسالة، الصقها في جروب المخزن');
+  }
+}
+document.getElementById('copy').onclick=copyText;
+document.getElementById('sharewa').onclick=()=>{
+  window.open('https://wa.me/?text='+encodeURIComponent(finalText),'_blank');
+};
+document.getElementById('share').onclick=async()=>{
+  if(navigator.share){try{await navigator.share({text:finalText});}catch(_){}}
+  else copyText();
+};
+document.getElementById('save').onclick=()=>{
+  const blob=new Blob([finalText],{type:'text/plain;charset=utf-8'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download='حركة-المخزن.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+  toast('✓ اتحفظت الرسالة');
+};
+document.getElementById('again').onclick=()=>{
+  document.querySelectorAll('td input').forEach(i=>i.value='');
+  document.getElementById('notes').value='';
+  const b=document.getElementById('send');b.disabled=false;b.textContent='إرسال';
+  go(1);
+};
 </script>
 </body>
 </html>
