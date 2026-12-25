@@ -25,6 +25,14 @@ th{font-size:17px;color:#006941;padding:4px}
 td.lbl{font-weight:800;font-size:15px;white-space:nowrap;padding:6px 2px;width:31%}
 td input{width:100%;border:2px solid #cfe3d4;border-radius:11px;padding:11px 2px;text-align:center;font-size:17px;font-weight:700;outline:none;background:#fbfefb;color:#173d2a;direction:ltr}
 td input:focus{border-color:#00a65a}
+tr.r-in td.lbl{color:#007a45}tr.r-in td input{border-color:#7fc9a3;background:#eefaf2}
+tr.r-devin td.lbl{color:#0b7a75}tr.r-devin td input{border-color:#7fcac4;background:#ecf8f7}
+tr.r-out td.lbl{color:#6d3bb5}tr.r-out td input{border-color:#b79ae0;background:#f5f0fc}
+tr.r-devout td.lbl{color:#a13b8f}tr.r-devout td input{border-color:#dda3d2;background:#fbf0f8}
+tr.r-bal td.lbl{color:#0b6e99}tr.r-bal td input{border-color:#8fc3dd;background:#eef6fb}
+tr.r-dist td.lbl{color:#0b7a75}tr.r-dist td input{border-color:#7fcac4;background:#ecf8f7}
+tr.r-maint td.lbl{color:#b45f06}tr.r-maint td input{border-color:#e8b57e;background:#fdf4e8}
+td.lbl{border-radius:10px}
 .hint{color:#7b9182;font-size:13px;margin:2px 2px 0}
 .btns{display:flex;gap:10px;margin-top:20px}
 button{flex:1;border:none;border-radius:16px;background:#00a65a;color:#fff;font-size:18px;font-weight:800;padding:15px 8px;cursor:pointer}
@@ -108,13 +116,13 @@ button:disabled{background:#8fc7a8}
 </div>
 <script>
 const TYPES=['S','C','N','Y'];
-const ROWS_MOVE=[['in','استلام بطاريات'],['out','تسليم بطاريات'],['devin','استلام أجهزة'],['devout','تسليم أجهزة']];
+const ROWS_MOVE=[['in','استلام بطاريات'],['devin','استلام أجهزة'],['out','تسليم بطاريات'],['devout','تسليم أجهزة']];
 const ROWS_BAL=[['bal','رصيد بطاريات'],['dist','أجهزة توزيع'],['maint','أجهزة صيانة']];
 function build(id,rows){
   const t=document.getElementById(id);
   let h='<tr><th></th>'+TYPES.map(x=>'<th>'+x+'</th>').join('')+'</tr>';
   rows.forEach(([kind,label])=>{
-    h+='<tr><td class="lbl">'+label+'</td>'+TYPES.map(x=>
+    h+='<tr class="r-'+kind+'"><td class="lbl">'+label+'</td>'+TYPES.map(x=>
       '<td><input inputmode="numeric" pattern="[0-9]*" placeholder="0" data-kind="'+kind+'" data-type="'+x+'" aria-label="'+label+' '+x+'"></td>').join('')+'</tr>';
   });
   t.innerHTML=h;
