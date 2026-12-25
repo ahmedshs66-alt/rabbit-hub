@@ -151,7 +151,7 @@ function go(n){
     document.getElementById('dot'+k).classList.toggle('on',k===n);
   });
   document.getElementById('done').hidden=true;
-  showErr('');window.scrollTo({top:0,behavior:'smooth'});
+  showErr('');window.scrollTo(0,0);
 }
 function message(){
   const{v}=vals();
@@ -164,12 +164,12 @@ function message(){
     if(p.length){lines.push(title);p.forEach(t=>lines.push(v[kind][t]+' '+unit+' '+t));}
   };
   block('تم استلام','in','بطارية');
-  block('تم تسليم','out','بطارية');
   block('تم استلام أجهزة','devin','جهاز');
+  block('تم تسليم','out','بطارية');
   block('تم تسليم أجهزة','devout','جهاز');
   lines.push('رصيد المخزن');
   const bal=TYPES.filter(t=>v.bal[t]>0);
-  if(bal.length)bal.forEach(t=>lines.push(v.bal[t]+' '+t));else lines.push('0');
+  if(bal.length)bal.forEach(t=>lines.push(v.bal[t]+' بطارية '+t));else lines.push('0');
   TYPES.filter(t=>v.dist[t]>0).forEach(t=>lines.push(v.dist[t]+' جهاز '+t+' توزيع'));
   TYPES.filter(t=>v.maint[t]>0).forEach(t=>lines.push(v.maint[t]+' جهاز '+t+' صيانة'));
   if(notes)lines.push('ملاحظات: '+notes);
@@ -196,7 +196,7 @@ document.getElementById('send').onclick=e=>{
   document.getElementById('step3').hidden=true;
   document.getElementById('finalmsg').textContent=finalText;
   document.getElementById('done').hidden=false;
-  window.scrollTo({top:0,behavior:'smooth'});
+  window.scrollTo(0,0);
 };
 function toast(m){const t=document.getElementById('toast');t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',2600);}
 async function copyText(){
