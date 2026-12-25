@@ -40,20 +40,6 @@ button.back{background:#eef5ef;color:#006941;border:2px solid #bcdcc6}
 button:disabled{background:#8fc7a8}
 .err{display:none;background:#fdecec;border:2px solid #f2b8b8;color:#8c2b2b;border-radius:13px;padding:11px 13px;margin-top:14px;font-weight:700;line-height:1.7}
 .msg{background:#f4faf5;border:2px solid #cfe3d4;border-radius:16px;padding:16px;white-space:pre-line;line-height:1.95;font-size:17px;font-weight:600}
-.rep{border:2px solid #cfe3d4;border-radius:16px;overflow:hidden}
-.rep-head{background:linear-gradient(135deg,#006941,#00a65a);color:#fff;padding:13px 15px}
-.rep-head b{font-size:19px;display:block}
-.rep-head span{font-size:14px;opacity:.92}
-.rep-sec{padding:11px 14px 13px;border-top:1px solid #e4efe6}
-.rep-sec h3{margin:0 0 9px;font-size:16px}
-.rep-sec.in{background:#f2faf4}.rep-sec.in h3{color:#007a45}
-.rep-sec.out{background:#f8f4fd}.rep-sec.out h3{color:#6d3bb5}
-.rep-sec.bal{background:#f0f7fc}.rep-sec.bal h3{color:#0b6e99}
-.chips{display:flex;flex-wrap:wrap;gap:8px}
-.chip{background:#fff;border:2px solid #d8e8dc;border-radius:999px;padding:6px 13px;font-weight:800;font-size:15px}
-.chip b{font-size:17px}
-.rep-sec.in .chip{border-color:#9fd4b6}.rep-sec.out .chip{border-color:#c9aee8}.rep-sec.bal .chip{border-color:#a8cfe4}
-.rep-note{padding:10px 14px;background:#fffbe9;color:#6b5410;font-weight:700;border-top:1px solid #f0e2ae}
 .done h2{margin:0 0 10px;color:#006941;font-size:22px}
 .actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
 .actions button{font-size:16px;padding:14px 6px}
@@ -104,7 +90,7 @@ button:disabled{background:#8fc7a8}
     </section>
 
     <section id="step3" hidden>
-      <div class="rep" id="review"></div>
+      <div class="msg" id="review"></div>
       <div class="btns">
         <button type="button" class="back" id="edit">تعديل</button>
         <button type="button" id="send">إرسال</button>
@@ -113,7 +99,7 @@ button:disabled{background:#8fc7a8}
 
     <section id="done" class="done" hidden>
       <h2>✓ وصلت الحركة (تجريبي)</h2>
-      <div class="rep" id="finalmsg"></div>
+      <div class="msg" id="finalmsg"></div>
       <div class="actions">
         <button type="button" class="wa" id="sharewa">مشاركة واتساب</button>
         <button type="button" class="copyb" id="copy">نسخ الرسالة</button>
@@ -167,45 +153,28 @@ function go(n){
   document.getElementById('done').hidden=true;
   showErr('');window.scrollTo(0,0);
 }
-function esc(x){return String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-function sections(){
-  const{v}=vals();
-  const items=(kind,unit)=>TYPES.filter(t=>v[kind][t]>0).map(t=>({n:v[kind][t],label:unit+' '+t}));
-  const bal=TYPES.filter(t=>v.bal[t]>0).map(t=>({n:v.bal[t],label:'بطارية '+t}));
-  TYPES.filter(t=>v.dist[t]>0).forEach(t=>bal.push({n:v.dist[t],label:'جهاز '+t+' توزيع'}));
-  TYPES.filter(t=>v.maint[t]>0).forEach(t=>bal.push({n:v.maint[t],label:'جهاز '+t+' صيانة'}));
-  return[
-    {cls:'in',icon:'🟢',title:'تم استلام',items:[...items('in','بطارية'),...items('devin','جهاز')]},
-    {cls:'out',icon:'🟣',title:'تم تسليم',items:[...items('out','بطارية'),...items('devout','جهاز')]},
-    {cls:'bal',icon:'🔵',title:'رصيد المخزن بعد الحركة',items:bal.length?bal:[{n:0,label:'بطارية'}]}
-  ].filter(x=>x.items.length);
-}
-function reportHTML(){
-  const wh=document.getElementById('wh').value;
-  const name=document.getElementById('name').value.trim();
-  const notes=document.getElementById('notes').value.trim();
-  let h='<div class="rep-head"><b>مخزن '+esc(wh)+'</b><span>المسؤول: '+esc(name)+'</span></div>';
-  sections().forEach(sec=>{
-    h+='<div class="rep-sec '+sec.cls+'"><h3>'+sec.icon+' '+sec.title+'</h3><div class="chips">'
-      +sec.items.map(i=>'<span class="chip"><b>'+i.n+'</b> '+esc(i.label)+'</span>').join('')
-      +'</div></div>';
-  });
-  if(notes)h+='<div class="rep-note">ملاحظات: '+esc(notes)+'</div>';
-  return h;
-}
 function message(){
+  const{v}=vals();
   const wh=document.getElementById('wh').value;
   const name=document.getElementById('name').value.trim();
   const notes=document.getElementById('notes').value.trim();
-  const lines=['*مخزن '+wh+'*','المسؤول: '+name,'————————'];
-  sections().forEach(sec=>{
-    lines.push(sec.icon+' *'+sec.title+'*');
-    sec.items.forEach(i=>lines.push('• '+i.n+' '+i.label));
-    lines.push('————————');
-  });
+  const lines=[];
+  const block=(title,kind,unit)=>{
+    const p=TYPES.filter(t=>v[kind][t]>0);
+    if(p.length){lines.push(title);p.forEach(t=>lines.push(v[kind][t]+' '+unit+' '+t));}
+  };
+  block('تم استلام','in','بطارية');
+  block('تم استلام أجهزة','devin','جهاز');
+  block('تم تسليم','out','بطارية');
+  block('تم تسليم أجهزة','devout','جهاز');
+  lines.push('رصيد المخزن');
+  const bal=TYPES.filter(t=>v.bal[t]>0);
+  if(bal.length)bal.forEach(t=>lines.push(v.bal[t]+' بطارية '+t));else lines.push('0');
+  TYPES.filter(t=>v.dist[t]>0).forEach(t=>lines.push(v.dist[t]+' جهاز '+t+' توزيع'));
+  TYPES.filter(t=>v.maint[t]>0).forEach(t=>lines.push(v.maint[t]+' جهاز '+t+' صيانة'));
   if(notes)lines.push('ملاحظات: '+notes);
-  return lines.join('
-');
+  lines.push('المسؤول: '+name+' — '+wh);
+  return lines.join('\n');
 }
 document.getElementById('to2').onclick=()=>{
   if(!document.getElementById('name').value.trim())return showErr('اكتب اسم المسؤول الأول.');
@@ -216,7 +185,7 @@ document.getElementById('to2').onclick=()=>{
 document.getElementById('back1').onclick=()=>go(1);
 document.getElementById('to3').onclick=()=>{
   if(vals().balTyped===0)return showErr('اكتب رصيد المخزن بعد الحركة، حتى لو نوع واحد بس.');
-  document.getElementById('review').innerHTML=reportHTML();
+  document.getElementById('review').textContent=message();
   go(3);
 };
 document.getElementById('edit').onclick=()=>go(1);
@@ -225,7 +194,7 @@ document.getElementById('send').onclick=e=>{
   finalText=message();
   e.target.disabled=true;e.target.textContent='✓ اتبعتت (تجريبي)';
   document.getElementById('step3').hidden=true;
-  document.getElementById('finalmsg').innerHTML=reportHTML();
+  document.getElementById('finalmsg').textContent=finalText;
   document.getElementById('done').hidden=false;
   window.scrollTo(0,0);
 };
