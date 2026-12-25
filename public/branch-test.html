@@ -55,22 +55,16 @@ button:disabled{background:#8fc7a8;cursor:default}
       <div class="grid" id="gin"></div>
       <div class="sec out"><span>تسليم</span><small>سيب الخانة فاضية لو مفيش</small></div>
       <div class="grid" id="gout"></div>
+      <div class="sec dev"><span>أجهزة استلام</span><small>بالأنواع</small></div>
+      <div class="grid" id="gdevin"></div>
+      <div class="sec dev"><span>أجهزة تسليم</span><small>بالأنواع</small></div>
+      <div class="grid" id="gdevout"></div>
       <div class="sec bal"><span>رصيد المخزن بعد الحركة</span><small>توتال البطاريات</small></div>
       <div class="grid" id="gbal"></div>
       <div class="sec dev"><span>أجهزة توزيع</span><small>بالأنواع</small></div>
       <div class="grid" id="gdist"></div>
       <div class="sec dev"><span>أجهزة صيانة</span><small>بالأنواع</small></div>
       <div class="grid" id="gmaint"></div>
-      <label for="fault">الأعطال</label>
-      <select id="fault">
-        <option value="">هي أعطال ولا لأ؟</option>
-        <option value="لا يوجد أعطال">لا يوجد أعطال</option>
-        <option value="يوجد أعطال">يوجد أعطال</option>
-      </select>
-      <div id="faultbox" style="display:none">
-        <label for="faultdetails">تفاصيل الأعطال</label>
-        <textarea id="faultdetails" rows="2" placeholder="اكتب العطل: جهاز ولا بطارية ونوعه وعدده"></textarea>
-      </div>
       <label for="notes">ملاحظات</label>
       <textarea id="notes" rows="2" placeholder="اختياري"></textarea>
       <div class="err" id="err"></div>
@@ -94,40 +88,33 @@ function cells(id,kind){
     g.appendChild(d);
   });
 }
-cells('gin','in');cells('gout','out');cells('gbal','bal');cells('gdist','dist');cells('gmaint','maint');
+cells('gin','in');cells('gout','out');cells('gdevin','devin');cells('gdevout','devout');cells('gbal','bal');cells('gdist','dist');cells('gmaint','maint');
 const norm=s=>String(s||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).trim();
 document.querySelectorAll('.cell input').forEach(i=>{
   i.addEventListener('input',()=>{i.value=norm(i.value).replace(/[^0-9]/g,'').slice(0,4);});
 });
 const err=document.getElementById('err');
-document.getElementById('fault').addEventListener('change',e=>{
-  document.getElementById('faultbox').style.display=e.target.value==='يوجد أعطال'?'block':'none';
-});
 document.getElementById('f').addEventListener('submit',e=>{
   e.preventDefault();
   const name=document.getElementById('name').value.trim();
   const wh=document.getElementById('wh').value;
   const notes=document.getElementById('notes').value.trim();
-  const vals={in:{},out:{},bal:{},dist:{},maint:{}};let total=0,bad=false,balTyped=0;
+  const vals={in:{},out:{},devin:{},devout:{},bal:{},dist:{},maint:{}};let total=0,bad=false,balTyped=0;
   document.querySelectorAll('.cell input').forEach(i=>{
     const v=i.value===''?0:Number(i.value);
     if(!Number.isInteger(v)||v<0||v>9999)bad=true;
-    vals[i.dataset.kind][i.dataset.type]=v;if(i.dataset.kind==='in'||i.dataset.kind==='out')total+=v;if(i.dataset.kind==='bal'&&i.value!=='')balTyped++;
+    vals[i.dataset.kind][i.dataset.type]=v;if(['in','out','devin','devout'].includes(i.dataset.kind))total+=v;if(i.dataset.kind==='bal'&&i.value!=='')balTyped++;
   });
   let msg='';
   if(!name)msg='اكتب اسم المسؤول الأول.';
   else if(!wh)msg='اختار المخزن الأول.';
   else if(bad)msg='في عدد مش مظبوط، راجع الأرقام.';
-  else if(total===0)msg='اكتب عدد واحد على الأقل في الاستلام أو التسليم.';
+  else if(total===0)msg='اكتب عدد واحد على الأقل في استلام أو تسليم البطاريات أو الأجهزة.';
   else if(balTyped===0)msg='اكتب رصيد المخزن بعد الحركة، حتى لو نوع واحد بس.';
-  else if(!document.getElementById('fault').value)msg='اختار: هي أعطال ولا لأ؟';
-  else if(document.getElementById('fault').value==='يوجد أعطال'&&!document.getElementById('faultdetails').value.trim())msg='اكتب تفاصيل الأعطال.';
   if(msg){err.textContent=msg;err.style.display='block';err.scrollIntoView({behavior:'smooth',block:'center'});return;}
   err.style.display='none';
   const line=(label,o)=>{const p=TYPES.filter(t=>o[t]>0).map(t=>o[t]+' '+t);return p.length?label+': '+p.join(' + '):null;};
-  const fault=document.getElementById('fault').value;
-  const fdet=document.getElementById('faultdetails').value.trim();
-  const parts=['المسؤول: '+name,'المخزن: '+wh,line('تم استلام',vals.in),line('تم تسليم',vals.out),line('رصيد المخزن',vals.bal)||'رصيد المخزن: 0',line('أجهزة توزيع',vals.dist),line('أجهزة صيانة',vals.maint),'الأعطال: '+fault+(fdet?' — '+fdet:''),notes?'ملاحظات: '+notes:null,'دي تجربة بس، الرصيد ما اتحركش والشيت ما سمعش.'].filter(Boolean);
+  const parts=['المسؤول: '+name,'المخزن: '+wh,line('تم استلام',vals.in),line('تم تسليم',vals.out),line('أجهزة استلام',vals.devin),line('أجهزة تسليم',vals.devout),line('رصيد المخزن',vals.bal)||'رصيد المخزن: 0',line('أجهزة توزيع',vals.dist),line('أجهزة صيانة',vals.maint),notes?'ملاحظات: '+notes:null,'دي تجربة بس، الرصيد ما اتحركش والشيت ما سمعش.'].filter(Boolean);
   document.getElementById('summary').innerHTML=parts.map(p=>p.replace(/</g,'&lt;')).join('<br>');
   const btn=document.getElementById('send');btn.disabled=true;btn.textContent='✓ اتبعتت (تجريبي)';
   const done=document.getElementById('done');done.style.display='block';
@@ -137,7 +124,7 @@ document.getElementById('again').addEventListener('click',()=>{
   document.getElementById('f').reset();
   document.querySelectorAll('.cell input').forEach(i=>i.value='');
   const btn=document.getElementById('send');btn.disabled=false;btn.textContent='إرسال';
-  document.getElementById('done').style.display='none';document.getElementById('faultbox').style.display='none';
+  document.getElementById('done').style.display='none';
   window.scrollTo({top:0,behavior:'smooth'});
 });
 </script>
