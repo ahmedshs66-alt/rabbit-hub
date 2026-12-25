@@ -19,11 +19,11 @@ input[type=text],select,textarea{width:100%;border:2px solid #cfe3d4;border-radi
 input:focus,select:focus,textarea:focus{border-color:#00a65a}
 .sec{border-radius:14px;color:#fff;font-weight:800;font-size:19px;padding:12px 16px;margin:24px 0 6px;display:flex;justify-content:space-between;align-items:center}
 .sec small{font-weight:600;font-size:13px;opacity:.92}
-.sec.in{background:#00965a}.sec.out{background:#7b4bb7}
+.sec.in{background:#00965a}.sec.out{background:#7b4bb7}.sec.bal{background:#0b6e99}.sec.dev{background:#455a64}
 .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:10px}
 .cell{border:2px solid #cfe3d4;border-radius:16px;padding:10px 6px 12px;text-align:center;background:#fff}
 .cell b{display:block;font-size:21px;margin-bottom:8px}
-.in .cell b,.cell.in b{color:#00965a}.cell.out b{color:#7b4bb7}
+.cell.in b{color:#00965a}.cell.out b{color:#7b4bb7}.cell.bal b{color:#0b6e99}.cell.dev b{color:#455a64}
 .cell input{width:100%;border:none;text-align:center;font-size:20px;font-weight:700;outline:none;background:transparent;color:#173d2a;direction:ltr}
 button{width:100%;border:none;border-radius:18px;background:#00a65a;color:#fff;font-size:20px;font-weight:800;padding:17px;margin-top:26px;cursor:pointer}
 button:disabled{background:#8fc7a8;cursor:default}
@@ -55,6 +55,22 @@ button:disabled{background:#8fc7a8;cursor:default}
       <div class="grid" id="gin"></div>
       <div class="sec out"><span>تسليم</span><small>سيب الخانة فاضية لو مفيش</small></div>
       <div class="grid" id="gout"></div>
+      <div class="sec bal"><span>رصيد المخزن بعد الحركة</span><small>توتال البطاريات</small></div>
+      <div class="grid" id="gbal"></div>
+      <div class="sec dev"><span>أجهزة توزيع</span><small>بالأنواع</small></div>
+      <div class="grid" id="gdist"></div>
+      <div class="sec dev"><span>أجهزة صيانة</span><small>بالأنواع</small></div>
+      <div class="grid" id="gmaint"></div>
+      <label for="fault">الأعطال</label>
+      <select id="fault">
+        <option value="">هي أعطال ولا لأ؟</option>
+        <option value="لا يوجد أعطال">لا يوجد أعطال</option>
+        <option value="يوجد أعطال">يوجد أعطال</option>
+      </select>
+      <div id="faultbox" style="display:none">
+        <label for="faultdetails">تفاصيل الأعطال</label>
+        <textarea id="faultdetails" rows="2" placeholder="اكتب العطل: جهاز ولا بطارية ونوعه وعدده"></textarea>
+      </div>
       <label for="notes">ملاحظات</label>
       <textarea id="notes" rows="2" placeholder="اختياري"></textarea>
       <div class="err" id="err"></div>
@@ -78,32 +94,40 @@ function cells(id,kind){
     g.appendChild(d);
   });
 }
-cells('gin','in');cells('gout','out');
+cells('gin','in');cells('gout','out');cells('gbal','bal');cells('gdist','dist');cells('gmaint','maint');
 const norm=s=>String(s||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).trim();
 document.querySelectorAll('.cell input').forEach(i=>{
   i.addEventListener('input',()=>{i.value=norm(i.value).replace(/[^0-9]/g,'').slice(0,4);});
 });
 const err=document.getElementById('err');
+document.getElementById('fault').addEventListener('change',e=>{
+  document.getElementById('faultbox').style.display=e.target.value==='يوجد أعطال'?'block':'none';
+});
 document.getElementById('f').addEventListener('submit',e=>{
   e.preventDefault();
   const name=document.getElementById('name').value.trim();
   const wh=document.getElementById('wh').value;
   const notes=document.getElementById('notes').value.trim();
-  const vals={in:{},out:{}};let total=0,bad=false;
+  const vals={in:{},out:{},bal:{},dist:{},maint:{}};let total=0,bad=false,balTyped=0;
   document.querySelectorAll('.cell input').forEach(i=>{
     const v=i.value===''?0:Number(i.value);
     if(!Number.isInteger(v)||v<0||v>9999)bad=true;
-    vals[i.dataset.kind][i.dataset.type]=v;total+=v;
+    vals[i.dataset.kind][i.dataset.type]=v;if(i.dataset.kind==='in'||i.dataset.kind==='out')total+=v;if(i.dataset.kind==='bal'&&i.value!=='')balTyped++;
   });
   let msg='';
   if(!name)msg='اكتب اسم المسؤول الأول.';
   else if(!wh)msg='اختار المخزن الأول.';
   else if(bad)msg='في عدد مش مظبوط، راجع الأرقام.';
   else if(total===0)msg='اكتب عدد واحد على الأقل في الاستلام أو التسليم.';
+  else if(balTyped===0)msg='اكتب رصيد المخزن بعد الحركة، حتى لو نوع واحد بس.';
+  else if(!document.getElementById('fault').value)msg='اختار: هي أعطال ولا لأ؟';
+  else if(document.getElementById('fault').value==='يوجد أعطال'&&!document.getElementById('faultdetails').value.trim())msg='اكتب تفاصيل الأعطال.';
   if(msg){err.textContent=msg;err.style.display='block';err.scrollIntoView({behavior:'smooth',block:'center'});return;}
   err.style.display='none';
   const line=(label,o)=>{const p=TYPES.filter(t=>o[t]>0).map(t=>o[t]+' '+t);return p.length?label+': '+p.join(' + '):null;};
-  const parts=['المسؤول: '+name,'المخزن: '+wh,line('استلام',vals.in),line('تسليم',vals.out),notes?'ملاحظات: '+notes:null,'دي تجربة بس، الرصيد ما اتحركش والشيت ما سمعش.'].filter(Boolean);
+  const fault=document.getElementById('fault').value;
+  const fdet=document.getElementById('faultdetails').value.trim();
+  const parts=['المسؤول: '+name,'المخزن: '+wh,line('تم استلام',vals.in),line('تم تسليم',vals.out),line('رصيد المخزن',vals.bal)||'رصيد المخزن: 0',line('أجهزة توزيع',vals.dist),line('أجهزة صيانة',vals.maint),'الأعطال: '+fault+(fdet?' — '+fdet:''),notes?'ملاحظات: '+notes:null,'دي تجربة بس، الرصيد ما اتحركش والشيت ما سمعش.'].filter(Boolean);
   document.getElementById('summary').innerHTML=parts.map(p=>p.replace(/</g,'&lt;')).join('<br>');
   const btn=document.getElementById('send');btn.disabled=true;btn.textContent='✓ اتبعتت (تجريبي)';
   const done=document.getElementById('done');done.style.display='block';
@@ -113,7 +137,7 @@ document.getElementById('again').addEventListener('click',()=>{
   document.getElementById('f').reset();
   document.querySelectorAll('.cell input').forEach(i=>i.value='');
   const btn=document.getElementById('send');btn.disabled=false;btn.textContent='إرسال';
-  document.getElementById('done').style.display='none';
+  document.getElementById('done').style.display='none';document.getElementById('faultbox').style.display='none';
   window.scrollTo({top:0,behavior:'smooth'});
 });
 </script>
