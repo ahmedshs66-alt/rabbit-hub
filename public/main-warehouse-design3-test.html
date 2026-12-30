@@ -322,7 +322,7 @@ function renderHandover(){
 }
 function prefillHandover(){
  const exp=expectedCounts();if(!exp)return;
- TYPES.forEach(t=>{const el=document.getElementById('hand-batt-'+t);if(el&&!el.value)el.value=exp[t]});
+ TYPES.forEach(t=>{const el=document.getElementById('hand-batt-'+t);if(el)el.value=exp[t]});
 }
 function handover(){
  const receiver=document.getElementById('receiver').value.trim();
