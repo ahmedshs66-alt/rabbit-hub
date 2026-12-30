@@ -87,6 +87,11 @@ footer{text-align:center;color:#7d9687;font-size:14px;margin-top:8px}
 
 </div><div class="screen" id="screen-inventory"><button class="back" onclick="show('home')">→ رجوع</button><div class="card" id="inventory-card"><h3>جرد المتاح في المخزن</h3>
 <p class="muted">بعد كل طلعة: دخل مشحون وع الشاحن لكل نوع، والتوتال يتحسب تلقائي.</p>
+<div class="tabs" style="grid-template-columns:1fr 1fr">
+<button class="tab" id="inv-tab-types" onclick="setInvMode('types')">جرد بالأنواع فقط</button>
+<button class="tab on" id="inv-tab-charged" onclick="setInvMode('charged')">جرد مشحون وع الشاحن</button>
+</div>
+<div id="inv-types" style="display:none"><label>إجمالي كل نوع</label><div class="types" id="inv-type-boxes"></div></div>
 <div id="inv"></div>
 <button class="big wa" onclick="sendInventory()">إرسال الجرد واتساب</button>
 <button class="ghost" onclick="saveInventory(true)">حفظ الجرد بس</button>
@@ -225,6 +230,18 @@ async function shareText(text){
 function notifyWhatsApp(){shareText(lastNotify)}
 /* inventory: charged / on charger */
 const INV_TYPES=['N','Y','C','S'];
+
+let invMode='charged';
+function setInvMode(m){invMode=m;
+ $('inv-tab-types').classList.toggle('on',m==='types');
+ $('inv-tab-charged').classList.toggle('on',m==='charged');
+ $('inv-types').style.display=m==='types'?'block':'none';
+ $('inv').style.display=m==='charged'?'block':'none';
+}
+function renderInvTypes(){
+ const exp=expected();
+ $('inv-type-boxes').innerHTML=typeBoxes('invtype',exp);
+}
 function renderInventory(){
  const inv=JSON.parse(localStorage.getItem('mw_inv2_test')||'null');
  $('inv').innerHTML=INV_TYPES.map(t=>{
@@ -238,7 +255,15 @@ function renderInventory(){
 }
 function invVals(){const o={};INV_TYPES.forEach(t=>o[t]={charged:parseInt(clean($('inv-ch-'+t).value)||'0',10),on:parseInt(clean($('inv-on-'+t).value)||'0',10)});return o}
 function invCalc(){const v=invVals();INV_TYPES.forEach(t=>$('inv-total-'+t).textContent=v[t].charged+v[t].on)}
+
+function sendInventorySaveOnly(){
+ const o=vals('invtype');const inv={at:new Date().toISOString()};
+ TYPES.forEach(t=>inv[t]={charged:o[t],on:0});
+ localStorage.setItem('mw_inv2_test',JSON.stringify(inv));
+ renderDashboard();prefillHandover();
+}
 function saveInventory(showMsg){
+ if(invMode==='types'){sendInventorySaveOnly();if(showMsg)alert('اتحفظ الجرد.');return invVals()}
  const v=invVals();
  localStorage.setItem('mw_inv2_test',JSON.stringify(Object.assign({at:new Date().toISOString()},v)));
  renderDashboard();prefillHandover();
@@ -254,7 +279,19 @@ function inventoryText(v){
  if(v.S.charged||v.S.on)lines.push('توتال S : '+(v.S.charged+v.S.on));
  return lines.join('\n');
 }
-function sendInventory(){const v=saveInventory(false);shareText(inventoryText(v))}
+function sendInventory(){
+ if(invMode==='types'){
+  const o=vals('invtype');
+  const inv={at:new Date().toISOString()};
+  TYPES.forEach(t=>inv[t]={charged:o[t],on:0});
+  localStorage.setItem('mw_inv2_test',JSON.stringify(inv));
+  renderDashboard();prefillHandover();
+  const total=TYPES.reduce((s,t)=>s+o[t],0);
+  shareText('جرد البطاريات في المخزن\n'+TYPES.filter(t=>o[t]).map(t=>t+' : '+o[t]).join('\n')+'\nالإجمالي : '+total);
+  return;
+ }
+ const v=saveInventory(false);shareText(inventoryText(v));
+}
 /* dashboard */
 function expected(){
  const inv=JSON.parse(localStorage.getItem('mw_inv2_test')||'null');
@@ -326,5 +363,5 @@ function renderLog(){
  }).join(''):'<p class="muted">لسة مفيش عمليات.</p>';
 }
 $('name').value=localStorage.getItem('mw_name_test')||'👨‍💼 Ahmed Abo Hussein';
-render();renderInventory();renderHandover();renderLog();renderDashboard();
+render();renderInventory();renderInvTypes();renderHandover();renderLog();renderDashboard();
 </script></body></html>
