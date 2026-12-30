@@ -46,10 +46,23 @@ h3{margin:14px 0 10px;font-size:19px}
 .sheet{background:#fff;width:100%;max-width:560px;border-radius:24px 24px 0 0;padding:20px;max-height:88vh;overflow:auto}
 .rev{line-height:1.9;font-size:17px;background:#f6faf6;border-radius:16px;padding:14px}
 .ok{color:#007a3d;font-weight:900}
+
+body{background:#101820;color:#eef6f0}header{background:#101820}
+.card{background:#1c2834;box-shadow:none;color:#eef6f0}
+input[type=text],textarea{background:#141f29;color:#fff;border-color:#33465a}
+.tabs button{background:#263646;color:#b9cdc0;padding:26px 4px;font-size:21px;border-radius:24px}
+.tabs button.on{background:#009646;color:#fff}.tabs button.on.del{background:#7b4bb7}
+.chips button{background:#263646;color:#d7e6da;padding:14px 18px}
+.row{background:#141f29}.row input{background:#0d151d;color:#fff;border-color:#33465a}
+.step{background:#263646;color:#fff;border-color:#33465a}
+.logitem{border-color:#2c3e50}.muted{color:#9db4a6}
+.add{background:transparent}
+.sheet{background:#1c2834;color:#eef6f0}.rev{background:#141f29}
+.ghost{background:transparent;color:#eef6f0;border-color:#33465a}
 </style>
 </head>
 <body>
-<header><h1>المخزن الرئيسي</h1><p>استلام وتسليم البطاريات</p></header>
+<header><h1>المخزن الرئيسي</h1><p>استلام وتسليم البطاريات</p><p style="background:#fff;color:#b45309;font-weight:900;border-radius:999px;padding:6px 14px;display:inline-block;margin-top:10px"></p></header>
 <main>
 <div class="card">
 <label for="name">اسم المسؤول</label>
@@ -209,8 +222,7 @@ async function send(){
  if(sending)return;sending=true;
  const btn=document.getElementById('sendBtn');btn.disabled=true;btn.textContent='بيتبعت…';
  try{
-  await fetch('https://docs.google.com/forms/d/e/1FAIpQLScjNvMfm9XFWsiulBPobPcGjmRVp5GDc2pCqD-nQHImOIM76A/formResponse',
-   {method:'POST',mode:'no-cors',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:buildParams().toString()});
+  await fetch('https://docs.google.com/forms/d/e/1FAIpQLScjNvMfm9XFWsiulBPobPcGjmRVp5GDc2pCqD-nQHImOIM76A/formResponse',{method:'POST',mode:'no-cors',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:buildParams().toString()});
   saveLog();
   btn.textContent='✓ اتبعتت';
   document.getElementById('rev').innerHTML='<span class="ok">✓ اتسجلت واتبعتت لشيت المدير.</span><br>'+summary();
@@ -239,7 +251,7 @@ function renderLog(){
   return '<div class="logitem"><span class="muted">'+when+'</span><br>'+x.html+'</div>';
  }).join('');
 }
-document.getElementById('name').value=localStorage.getItem('mw_name')||'';
+document.getElementById('name').value=localStorage.getItem('mw_name')||'Ahmed Abo Hussein';
 render();renderLog();
 </script>
 </body>
