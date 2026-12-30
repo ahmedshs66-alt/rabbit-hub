@@ -149,7 +149,7 @@ function validate(){
  return'';
 }
 function deviceParts(){return TYPES.map(t=>[t,clean(document.getElementById('dev-'+t).value)]).filter(x=>parseInt(x[1]||'0',10)>0).map(x=>x[1]+' '+x[0])}
-function fullNotes(){const n=document.getElementById('notes').value.trim();const d=deviceParts();const parts=[];if(d.length)parts.push('أجهزة: '+d.join('، '));if(n)parts.push(n);return parts.join(' | ')}
+function fullNotes(){const n=document.getElementById('notes').value.trim();const d=deviceParts();const parts=[];if(d.length)parts.push('أجهزة '+(mode==='receipt'?'استلام':mode==='delivery'?'تسليم':'استلام وتسليم')+': '+d.join('، '));if(n)parts.push(n);return parts.join(' | ')}
 function summary(){
  const name=document.getElementById('name').value.trim();
  let lines=['<b>المسؤول:</b> '+esc(name)];
