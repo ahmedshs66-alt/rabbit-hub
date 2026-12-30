@@ -59,6 +59,32 @@ input[type=text],textarea{background:#141f29;color:#fff;border-color:#33465a}
 .add{background:transparent}
 .sheet{background:#1c2834;color:#eef6f0}.rev{background:#141f29}
 .ghost{background:transparent;color:#eef6f0;border-color:#33465a}
+
+body{background:linear-gradient(180deg,#00703c 0%,#35b06f 32%,#a8e0bd 62%,#fdf6c9 100%);color:#14342a;min-height:100vh}
+.card{background:#fff;border:none;box-shadow:0 6px 22px rgba(0,60,35,.16)}
+.muted{color:#5c7a68}
+input[type=text],textarea{background:#f2f7f3;border:2px solid #d7e6da;color:#14342a}
+.rev{background:#f2f7f3;border:2px solid #d7e6da}
+.logitem{border-bottom:1px solid #e2eee4}
+.chip{background:#eef5ef;border:2px solid #d7e6da;color:#23483a}
+.chip.on{background:#009646;border-color:#009646;color:#fff}
+.tab{background:#eef5ef;color:#23483a}
+.tab.on{background:#009646;color:#fff}
+.ghost{background:#eef5ef;color:#0a6e3e;border:2px solid #cfe5d4}
+.dash-head{display:flex;justify-content:space-between;align-items:flex-start;color:#fff;padding:6px 2px 14px}
+.dash-head h1{margin:0;font-size:30px}
+.dash-head p{margin:4px 0 0;color:#e6f7ec}
+.menu-btn{background:rgba(255,255,255,.18);border:none;color:#fff;font-size:24px;border-radius:14px;padding:8px 16px}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:14px}
+.kpi{background:#fff;border-radius:20px;padding:16px 8px;text-align:center;box-shadow:0 6px 22px rgba(0,60,35,.16)}
+.kpi b{display:block;font-size:32px}
+.kpi span{color:#5c7a68;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+.tile{background:#fff;border:none;border-radius:22px;padding:22px 10px;font-family:inherit;font-size:19px;font-weight:800;color:#1d4534;box-shadow:0 6px 22px rgba(0,60,35,.16);cursor:pointer}
+.tile i{display:flex;align-items:center;justify-content:center;width:64px;height:64px;border-radius:50%;color:#fff;font-style:normal;font-size:30px;margin:0 auto 10px}
+.bar-row{display:grid;grid-template-columns:44px 1fr 52px;gap:10px;align-items:center;margin:10px 0}
+.bar-track{background:#ebf2ec;border-radius:99px;height:22px;overflow:hidden}
+.bar-fill{height:100%;border-radius:99px}
 </style>
 </head>
 <body>
@@ -90,14 +116,14 @@ input[type=text],textarea{background:#141f29;color:#fff;border-color:#33465a}
 <div id="log"><p class="muted">لسه مفيش عمليات مسجلة من الجهاز ده.</p></div>
 </div>
 
-<div class="card">
+<div class="card" id="inventory-card">
 <h3 style="margin-top:0">جرد بداية الشفت</h3>
 <p class="muted">دخل إجمالي البطاريات في المخزن، والمشحون لكل نوع، وغير المشحون يتحسب تلقائي.</p>
 <div id="inv"></div>
 <button class="big" onclick="saveInventory()">حفظ جرد بداية الشفت</button>
 <div id="expected" style="margin-top:14px;line-height:1.9"></div>
 </div>
-<div class="card">
+<div class="card" id="handover-card">
 <h3 style="margin-top:0">تسليم الشفت</h3>
 <label>اسم المستلم</label>
 <input type="text" id="receiver" placeholder="اسم اللي هيستلم الشفت">
@@ -241,7 +267,7 @@ async function send(){
  const btn=document.getElementById('sendBtn');btn.disabled=true;btn.textContent='بيتبعت…';
  try{
   await new Promise(r=>setTimeout(r,700)); /* test version: nothing is sent */
-  saveLog();renderExpected();prefillHandover();
+  saveLog();renderExpected();prefillHandover();renderDashboard();
   btn.textContent='✓ تجربة تمام';
   document.getElementById('rev').innerHTML='<span class="ok">✓ دي تجربة بس، مفيش حاجة وصلت لشيت المدير.</span><br>'+summary();
   localStorage.setItem('mw_name_test',document.getElementById('name').value.trim());
@@ -292,7 +318,7 @@ function saveInventory(){
  const total=invVals('inv-total'),charged=invVals('inv-charged');
  for(const t of TYPES)if(charged[t]>total[t]){alert('المشحون '+t+' أكبر من الإجمالي، راجع الأعداد.');return}
  localStorage.setItem('mw_inventory_test',JSON.stringify({at:new Date().toISOString(),total:total,charged:charged}));
- renderExpected();prefillHandover();
+ renderExpected();prefillHandover();renderDashboard();
  alert('اتحفظ جرد بداية الشفت.');
 }
 function expectedCounts(){
@@ -357,8 +383,36 @@ function notifyText(e){
  return lines.join('\n');
 }
 
+
+function goSection(s){
+ if(s==='receipt'||s==='delivery'){setMode(s);document.getElementById('movement-card').scrollIntoView({behavior:'smooth'})}
+ else if(s==='inventory')document.getElementById('inventory-card').scrollIntoView({behavior:'smooth'});
+ else if(s==='handover')document.getElementById('handover-card').scrollIntoView({behavior:'smooth'});
+ else document.getElementById('log-card').scrollIntoView({behavior:'smooth'});
+}
+function renderDashboard(){
+ const now=new Date();const hr=now.getHours();
+ document.getElementById('shift-line').textContent=(hr>=8&&hr<17?'الشفت الصباحي نشط':hr>=16||hr<1?'الشفت المسائي نشط':'الشفت الليلي نشط')+' — '+now.toLocaleDateString('en-GB');
+ const exp=expectedCounts();
+ const total=exp?TYPES.reduce((s,t)=>s+exp[t],0):0;
+ document.getElementById('kpi-total').textContent=total;
+ const log=JSON.parse(localStorage.getItem('mw_log_test')||'[]');
+ let inn=0,out=0;const today=new Date().toDateString();
+ for(const e of log){if(new Date(e.at).toDateString()!==today||!e.blocks)continue;
+  for(const kind of ['receipt','delivery'])for(const b of (e.blocks[kind]||[])){
+   const sum=TYPES.reduce((s,t)=>s+parseInt(b.counts[t]||'0',10),0);
+   if(kind==='receipt')inn+=sum;else out+=sum;}}
+ document.getElementById('kpi-in').textContent=inn;
+ document.getElementById('kpi-out').textContent=out;
+ const max=exp?Math.max(...TYPES.map(t=>exp[t]),1):1;
+ document.getElementById('balance-bars').innerHTML=TYPES.map(t=>{
+  const v=exp?exp[t]:0;
+  return '<div class="bar-row"><span class="badge" style="background:'+COLORS[t]+'">'+t+'</span><div class="bar-track"><div class="bar-fill" style="background:'+COLORS[t]+';width:'+Math.round(v/max*100)+'%"></div></div><b style="text-align:center;font-size:20px">'+v+'</b></div>';
+ }).join('')+(exp?'':'<p class="muted">احفظ جرد بداية الشفت عشان الرصيد يظهر هنا.</p>');
+}
+
 document.getElementById('name').value=localStorage.getItem('mw_name_test')||'Ahmed Abo Hussein';
-render();renderLog();renderInventory();renderHandover();
+render();renderLog();renderInventory();renderHandover();renderDashboard();
 </script>
 </body>
 </html>
