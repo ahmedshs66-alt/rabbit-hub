@@ -212,7 +212,7 @@ function review(){
 function closeModal(){$('modal').classList.remove('open')}
 function confirmSend(){
  const btn=$('modal-send');btn.disabled=true;btn.textContent='بيتبعت...';
- lastNotify=notifyText();
+ lastNotify=notifyText();lastPlace=(kinds().flatMap(k=>blocks[k]).find(b=>b.place)||{}).place||'';
  const log=JSON.parse(localStorage.getItem('mw_log_test')||'[]');
  log.unshift({at:new Date().toISOString(),html:summary(),mode:mode,blocks:JSON.parse(JSON.stringify(blocks)),notify:lastNotify});
  localStorage.setItem('mw_log_test',JSON.stringify(log.slice(0,100)));
@@ -227,7 +227,20 @@ async function shareText(text){
  try{await navigator.clipboard.writeText(text);alert('اتنسخت الرسالة. افتح جروب المخزن على واتساب والصقها.')}
  catch(e){alert(text)}
 }
-function notifyWhatsApp(){shareText(lastNotify)}
+
+const GROUP_LINKS={
+ 'وسط البلد':'https://chat.whatsapp.com/GfQOXiRe9jd55Dc73YmYI2',
+ 'المعادي':'https://chat.whatsapp.com/LSAGRBEsnVcAvlZRCcSBik',
+ 'المقطم':'https://chat.whatsapp.com/BtzrwSU0rc68eLEhs28ike'
+};
+let lastPlace='';
+async function openGroup(text,place){
+ const link=GROUP_LINKS[place];
+ try{await navigator.clipboard.writeText(text)}catch(e){}
+ if(link){alert('اتنسخت الرسالة. هيفتح جروب '+place+' على واتساب، الصقها وابعت.');window.open(link,'_blank')}
+ else shareText(text);
+}
+function notifyWhatsApp(){openGroup(lastNotify,lastPlace)}
 /* inventory: charged / on charger */
 const INV_TYPES=['N','Y','C','S'];
 
