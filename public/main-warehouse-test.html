@@ -62,6 +62,13 @@ h3{margin:14px 0 10px;font-size:19px}
 <div id="sections"></div>
 <label for="notes" style="margin-top:16px">ملاحظات الأجهزة والسكوترات</label>
 <textarea id="notes" placeholder="اكتب الأجهزة أو أي ملاحظة"></textarea>
+<label style="margin-top:16px">أجهزة</label>
+<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;text-align:center">
+<div><span class="badge" style="background:#009646;margin:0 auto 6px">S</span><input type="text" id="dev-S" inputmode="numeric" placeholder="0" style="text-align:center;font-weight:800"></div>
+<div><span class="badge" style="background:#0091a8;margin:0 auto 6px">C</span><input type="text" id="dev-C" inputmode="numeric" placeholder="0" style="text-align:center;font-weight:800"></div>
+<div><span class="badge" style="background:#6a4bb7;margin:0 auto 6px">N</span><input type="text" id="dev-N" inputmode="numeric" placeholder="0" style="text-align:center;font-weight:800"></div>
+<div><span class="badge" style="background:#e08a00;margin:0 auto 6px">Y</span><input type="text" id="dev-Y" inputmode="numeric" placeholder="0" style="text-align:center;font-weight:800"></div>
+</div>
 <div class="err" id="err"></div>
 <button class="big" id="reviewBtn" onclick="review()">مراجعة وإرسال</button>
 </div>
@@ -141,6 +148,8 @@ function validate(){
  }
  return'';
 }
+function deviceParts(){return TYPES.map(t=>[t,clean(document.getElementById('dev-'+t).value)]).filter(x=>parseInt(x[1]||'0',10)>0).map(x=>x[1]+' '+x[0])}
+function fullNotes(){const n=document.getElementById('notes').value.trim();const d=deviceParts();const parts=[];if(d.length)parts.push('أجهزة: '+d.join('، '));if(n)parts.push(n);return parts.join(' | ')}
 function summary(){
  const name=document.getElementById('name').value.trim();
  let lines=['<b>المسؤول:</b> '+esc(name)];
@@ -148,7 +157,7 @@ function summary(){
   const parts=TYPES.filter(t=>parseInt(b.counts[t]||'0',10)>0).map(t=>b.counts[t]+' '+t);
   lines.push('<b>'+(kind==='receipt'?'استلام من ':'تسليم إلى ')+b.place+':</b> '+parts.join('، '));
  }
- const notes=document.getElementById('notes').value.trim();
+ const notes=fullNotes();
  if(notes)lines.push('<b>ملاحظات:</b> '+esc(notes));
  return lines.join('<br>');
 }
@@ -187,7 +196,7 @@ function buildParams(){
   });
  }
  history.push(24);
- const notes=document.getElementById('notes').value.trim();
+ const notes=fullNotes();
  if(notes)p.set('entry.1055440540',notes);
  p.append('entry.694250487','راجعت البيانات وهي صحيحة');
  p.set('pageHistory',history.join(','));
@@ -206,7 +215,7 @@ async function send(){
   document.getElementById('rev').innerHTML='<span class="ok">✓ دي تجربة بس، مفيش حاجة وصلت لشيت المدير.</span><br>'+summary();
   localStorage.setItem('mw_name_test',document.getElementById('name').value.trim());
   blocks={receipt:[newBlock()],delivery:[newBlock()]};
-  document.getElementById('notes').value='';
+  document.getElementById('notes').value='';TYPES.forEach(t=>document.getElementById('dev-'+t).value='');
   setTimeout(()=>{closeModal();btn.disabled=false;btn.textContent='تأكيد وإرسال';sending=false;render()},1600);
  }catch(e){
   btn.disabled=false;btn.textContent='تأكيد وإرسال';sending=false;
