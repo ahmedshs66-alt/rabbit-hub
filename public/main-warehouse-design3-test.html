@@ -45,12 +45,13 @@ input[type=text],textarea{width:100%;padding:13px;border:2px solid #d7e6da;borde
 .inv-row input{text-align:center;font-weight:900;font-size:19px;padding:11px 4px}
 .total-box{text-align:center;font-weight:900;font-size:22px;padding-bottom:10px}
 footer{text-align:center;color:#7d9687;font-size:14px;margin-top:8px}
+.screen{display:none}.screen.on{display:block}.back{border:none;background:#eef7f0;color:#0a6e3e;border-radius:14px;padding:11px 20px;font-family:inherit;font-size:17px;font-weight:800;cursor:pointer;margin-bottom:12px}
 </style></head><body><main>
-<div class="head"><button class="menu" onclick="go('log-card')">☰</button>
+<div class="head"><button class="menu" onclick="show('log')">☰</button>
 <h1>Rabbit Hub</h1><p>المخزن الرئيسي — نسخة تجريبية، الإرسال لا يصل لشيت المدير</p>
 <p class="hello">أهلاً بيك يا عم أحمد</p><p id="shift-line"></p></div>
 
-<div class="card"><label for="name">👨‍💼 اسم المسؤول</label>
+<div class="screen on" id="screen-home"><div class="card"><label for="name">👨‍💼 اسم المسؤول</label>
 <input type="text" id="name" placeholder="اكتب اسمك" autocomplete="name"></div>
 
 <div class="kpis">
@@ -64,13 +65,13 @@ footer{text-align:center;color:#7d9687;font-size:14px;margin-top:8px}
 <div class="grid">
 <button class="tile" onclick="goMove('receipt')"><i style="background:#009646">↓</i>الاستلامات</button>
 <button class="tile" onclick="goMove('delivery')"><i style="background:#7b4bb7">↑</i>التسليمات</button>
-<button class="tile" onclick="go('inventory-card')"><i style="background:#f08c00">▦</i>جرد البطاريات</button>
-<button class="tile" onclick="go('handover-card')"><i style="background:#008cc1">⇄</i>تسليم الشفت</button>
-<button class="tile" onclick="go('log-card')"><i style="background:#25be64">✉</i>تبليغ واتساب</button>
-<button class="tile" onclick="go('log-card')"><i style="background:#5a6978">☰</i>سجل الشفت</button>
+<button class="tile" onclick="show('inventory')"><i style="background:#f08c00">▦</i>جرد البطاريات</button>
+<button class="tile" onclick="show('handover')"><i style="background:#008cc1">⇄</i>تسليم الشفت</button>
+<button class="tile" onclick="show('log')"><i style="background:#25be64">✉</i>تبليغ واتساب</button>
+<button class="tile" onclick="show('log')"><i style="background:#5a6978">☰</i>سجل الشفت</button>
 </div>
 
-<div class="card" id="movement-card">
+</div><div class="screen" id="screen-movement"><button class="back" onclick="show('home')">→ رجوع</button><div class="card" id="movement-card">
 <div class="tabs">
 <button class="tab" id="tab-receipt" onclick="setMode('receipt')">استلام</button>
 <button class="tab" id="tab-delivery" onclick="setMode('delivery')">تسليم</button>
@@ -84,14 +85,14 @@ footer{text-align:center;color:#7d9687;font-size:14px;margin-top:8px}
 <button class="big" onclick="review()">مراجعة وإرسال</button>
 </div>
 
-<div class="card" id="inventory-card"><h3>جرد المتاح في المخزن</h3>
+</div><div class="screen" id="screen-inventory"><button class="back" onclick="show('home')">→ رجوع</button><div class="card" id="inventory-card"><h3>جرد المتاح في المخزن</h3>
 <p class="muted">بعد كل طلعة: دخل مشحون وع الشاحن لكل نوع، والتوتال يتحسب تلقائي.</p>
 <div id="inv"></div>
 <button class="big wa" onclick="sendInventory()">إرسال الجرد واتساب</button>
 <button class="ghost" onclick="saveInventory(true)">حفظ الجرد بس</button>
 </div>
 
-<div class="card" id="handover-card"><h3>تسليم الشفت</h3>
+</div><div class="screen" id="screen-handover"><button class="back" onclick="show('home')">→ رجوع</button><div class="card" id="handover-card"><h3>تسليم الشفت</h3>
 <label>اسم المستلم</label><input type="text" id="receiver" placeholder="اسم اللي هيستلم الشفت">
 <label>البطاريات كل نوع</label><div class="types" id="hand-batt"></div>
 <label>الأجهزة بالأنواع</label><div class="types" id="hand-dev"></div>
@@ -100,8 +101,8 @@ footer{text-align:center;color:#7d9687;font-size:14px;margin-top:8px}
 <div id="hand-out" style="margin-top:12px"></div>
 </div>
 
-<div class="card" id="log-card"><h3>سجل عملياتي</h3><div id="log"></div></div>
-<footer>Created by Ahmed Abou Hussein</footer>
+</div><div class="screen" id="screen-log"><button class="back" onclick="show('home')">→ رجوع</button><div class="card" id="log-card"><h3>سجل عملياتي</h3><div id="log"></div></div>
+</div><footer>Created by Ahmed Abou Hussein</footer>
 </main>
 
 <div class="modal" id="modal"><div class="sheet">
@@ -124,8 +125,9 @@ let lastNotify='';
 const $=id=>document.getElementById(id);
 const clean=v=>String(v||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^0-9]/g,'');
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-function go(id){$(id).scrollIntoView({behavior:'smooth'})}
-function goMove(m){setMode(m);go('movement-card')}
+function show(s){document.querySelectorAll('.screen').forEach(el=>el.classList.remove('on'));$('screen-'+s).classList.add('on');window.scrollTo(0,0);renderDashboard()}
+function go(id){show(id.replace('-card',''))}
+function goMove(m){setMode(m);show('movement')}
 function setMode(m){mode=m;render()}
 function kinds(){return mode==='both'?['receipt','delivery']:[mode]}
 function typeBoxes(prefix,vals,oninput){
