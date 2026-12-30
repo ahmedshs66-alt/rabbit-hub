@@ -88,11 +88,27 @@ input[type=text],textarea{background:#f2f7f3;border:2px solid #d7e6da;color:#143
 </style>
 </head>
 <body>
-<header><h1>المخزن الرئيسي</h1><p>استلام وتسليم البطاريات</p><p style="background:#fff;color:#b45309;font-weight:900;border-radius:999px;padding:6px 14px;display:inline-block;margin-top:10px">تصميم 3 تجريبي — الإرسال لا يصل لشيت المدير</p></header>
 <main>
-<div class="card">
+<div class="dash-head"><div><h1>Rabbit Hub</h1><p>المخزن الرئيسي — نسخة تجريبية، الإرسال لا يصل لشيت المدير</p></div><button class="menu-btn" onclick="document.getElementById('log-card').scrollIntoView({behavior:'smooth'})">☰</button></div>
+<div class="card"><h3 style="margin-top:0">أهلاً بيك يا عم أحمد</h3><p class="muted" id="shift-line"></p>
 <label for="name">اسم المسؤول</label>
 <input type="text" id="name" placeholder="اكتب اسمك" autocomplete="name">
+</div>
+<div class="kpis">
+<div class="kpi"><b style="color:#009646" id="kpi-total">0</b><span>إجمالي البطاريات</span></div>
+<div class="kpi"><b style="color:#009646" id="kpi-in">0</b><span>استلامات الشفت</span></div>
+<div class="kpi"><b style="color:#7b4bb7" id="kpi-out">0</b><span>تسليمات الشفت</span></div>
+</div>
+<div class="card"><h3 style="margin-top:0">رصيد البطاريات بالأنواع</h3><div id="balance-bars"></div></div>
+<div class="grid">
+<button class="tile" onclick="goSection('receipt')"><i style="background:#009646">↓</i>الاستلامات</button>
+<button class="tile" onclick="goSection('delivery')"><i style="background:#7b4bb7">↑</i>التسليمات</button>
+<button class="tile" onclick="goSection('inventory')"><i style="background:#f08c00">▦</i>جرد البطاريات</button>
+<button class="tile" onclick="goSection('handover')"><i style="background:#008cc1">⇄</i>تسليم الشفت</button>
+<button class="tile" onclick="goSection('log')"><i style="background:#25be64">✉</i>تبليغ واتساب</button>
+<button class="tile" onclick="goSection('log')"><i style="background:#5a6978">☰</i>سجل الشفت</button>
+</div>
+<div class="card" id="movement-card">
 <div class="tabs">
 <button id="tab-r" class="on" onclick="setMode('receipt')">استلام</button>
 <button id="tab-d" onclick="setMode('delivery')">تسليم</button>
