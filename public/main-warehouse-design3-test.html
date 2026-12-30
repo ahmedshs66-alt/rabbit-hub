@@ -89,6 +89,24 @@ input[type=text],textarea{background:#141f29;color:#fff;border-color:#33465a}
 <h3 style="margin-top:0">سجل عملياتي</h3>
 <div id="log"><p class="muted">لسه مفيش عمليات مسجلة من الجهاز ده.</p></div>
 </div>
+
+<div class="card">
+<h3 style="margin-top:0">جرد بداية الشفت</h3>
+<p class="muted">دخل إجمالي البطاريات في المخزن، والمشحون لكل نوع، وغير المشحون يتحسب تلقائي.</p>
+<div id="inv"></div>
+<button class="big" onclick="saveInventory()">حفظ جرد بداية الشفت</button>
+<div id="expected" style="margin-top:14px;line-height:1.9"></div>
+</div>
+<div class="card">
+<h3 style="margin-top:0">تسليم الشفت</h3>
+<label>اسم المستلم</label>
+<input type="text" id="receiver" placeholder="اسم اللي هيستلم الشفت">
+<h3>البطاريات كل نوع</h3><div id="hand-batt"></div>
+<h3>الأجهزة بالأنواع</h3><div id="hand-dev"></div>
+<div class="err" id="hand-err"></div>
+<button class="big" style="background:#7b4bb7" onclick="handover()">تسليم الشفت</button>
+<div id="hand-out" style="margin-top:14px;line-height:1.9"></div>
+</div>
 <p class="muted" style="text-align:center">دي نسخة تجريبية للتجربة بس، ومفيش حاجة منها بتوصل لشيت المدير.</p>
 </main>
 <div class="modal" id="modal"><div class="sheet">
@@ -223,7 +241,7 @@ async function send(){
  const btn=document.getElementById('sendBtn');btn.disabled=true;btn.textContent='بيتبعت…';
  try{
   await new Promise(r=>setTimeout(r,700)); /* test version: nothing is sent */
-  saveLog();
+  saveLog();renderExpected();prefillHandover();
   btn.textContent='✓ تجربة تمام';
   document.getElementById('rev').innerHTML='<span class="ok">✓ دي تجربة بس، مفيش حاجة وصلت لشيت المدير.</span><br>'+summary();
   localStorage.setItem('mw_name_test',document.getElementById('name').value.trim());
@@ -238,7 +256,7 @@ async function send(){
 }
 function saveLog(){
  const log=JSON.parse(localStorage.getItem('mw_log_test')||'[]');
- log.unshift({at:new Date().toISOString(),html:summary()});
+ log.unshift({at:new Date().toISOString(),html:summary(),mode:mode,blocks:JSON.parse(JSON.stringify(blocks)),devices:deviceParts(),notes:fullNotes()});
  localStorage.setItem('mw_log_test',JSON.stringify(log.slice(0,100)));
  renderLog();
 }
@@ -248,11 +266,99 @@ function renderLog(){
  document.getElementById('log').innerHTML=log.map(x=>{
   const d=new Date(x.at);
   const when=d.toLocaleDateString('en-GB')+' '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
-  return '<div class="logitem"><span class="muted">'+when+'</span><br>'+x.html+'</div>';
+  return '<div class="logitem"><span class="muted">'+when+'</span><br>'+x.html+(x.blocks?'<br><button class="ghost" style="width:auto;padding:9px 18px" onclick="shareText(notifyText(JSON.parse(localStorage.getItem(\'mw_log_test\')||\'[]\')['+log.indexOf(x)+']))">تبليغ واتساب</button>':'')+'</div>';
  }).join('');
 }
+
+function typeInputs(prefix,vals){
+ return '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;text-align:center">'+TYPES.map(t=>
+ '<div><span class="badge" style="background:'+COLORS[t]+';margin:0 auto 6px">'+t+'</span>'
+ +'<input type="text" id="'+prefix+'-'+t+'" inputmode="numeric" placeholder="0" value="'+(vals&&vals[t]?vals[t]:'')+'" style="text-align:center;font-weight:800" oninput="invCalc()"></div>').join('')+'</div>';
+}
+function renderInventory(){
+ const inv=JSON.parse(localStorage.getItem('mw_inventory_test')||'null');
+ let h='<label>إجمالي البطاريات</label>'+typeInputs('inv-total',inv?inv.total:null);
+ h+='<label style="margin-top:14px">المشحون</label>'+typeInputs('inv-charged',inv?inv.charged:null);
+ h+='<label style="margin-top:14px">غير المشحون تلقائي</label><div id="inv-uncharged" style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;text-align:center"></div>';
+ document.getElementById('inv').innerHTML=h;invCalc();renderExpected();
+}
+function invVals(prefix){const o={};TYPES.forEach(t=>{const el=document.getElementById(prefix+'-'+t);o[t]=el?parseInt(clean(el.value)||'0',10):0});return o}
+function invCalc(){
+ const total=invVals('inv-total'),charged=invVals('inv-charged');
+ const box=document.getElementById('inv-uncharged');if(!box)return;
+ box.innerHTML=TYPES.map(t=>'<div><span class="badge" style="background:'+COLORS[t]+';margin:0 auto 6px">'+t+'</span><div style="background:#009646;color:#fff;border-radius:14px;padding:13px 4px;font-weight:900;font-size:19px">'+Math.max(total[t]-charged[t],0)+'</div></div>').join('');
+}
+function saveInventory(){
+ const total=invVals('inv-total'),charged=invVals('inv-charged');
+ for(const t of TYPES)if(charged[t]>total[t]){alert('المشحون '+t+' أكبر من الإجمالي، راجع الأعداد.');return}
+ localStorage.setItem('mw_inventory_test',JSON.stringify({at:new Date().toISOString(),total:total,charged:charged}));
+ renderExpected();prefillHandover();
+ alert('اتحفظ جرد بداية الشفت.');
+}
+function expectedCounts(){
+ const inv=JSON.parse(localStorage.getItem('mw_inventory_test')||'null');
+ if(!inv)return null;
+ const exp={};TYPES.forEach(t=>exp[t]=inv.total[t]||0);
+ const log=JSON.parse(localStorage.getItem('mw_log_test')||'[]');
+ for(const e of log){
+  if(!e.blocks||new Date(e.at)<new Date(inv.at))continue;
+  for(const kind of ['receipt','delivery'])for(const b of (e.blocks[kind]||[])){
+   if(!b.place)continue;
+   TYPES.forEach(t=>{const v=parseInt(b.counts[t]||'0',10);exp[t]+=kind==='receipt'?v:-v});
+  }
+ }
+ return exp;
+}
+function renderExpected(){
+ const exp=expectedCounts();const box=document.getElementById('expected');if(!box)return;
+ if(!exp){box.innerHTML='<span class="muted">احفظ جرد بداية الشفت الأول، وبعدها الجرد الحالي يتحسب من الحركات.</span>';return}
+ const total=TYPES.reduce((s,t)=>s+exp[t],0);
+ box.innerHTML='<b>الجرد الحالي المتوقع:</b> '+TYPES.map(t=>exp[t]+' '+t).join('، ')+'<br>الإجمالي '+total+' بطارية';
+}
+function renderHandover(){
+ document.getElementById('hand-batt').innerHTML=typeInputs('hand-batt',null);
+ document.getElementById('hand-dev').innerHTML=typeInputs('hand-dev',null);
+ prefillHandover();
+}
+function prefillHandover(){
+ const exp=expectedCounts();if(!exp)return;
+ TYPES.forEach(t=>{const el=document.getElementById('hand-batt-'+t);if(el&&!el.value)el.value=exp[t]});
+}
+function handover(){
+ const receiver=document.getElementById('receiver').value.trim();
+ const errBox=document.getElementById('hand-err');
+ if(!receiver){errBox.textContent='اكتب اسم المستلم.';return}
+ errBox.textContent='';
+ const batt=invVals('hand-batt'),dev=invVals('hand-dev');
+ const bt=TYPES.reduce((s,t)=>s+batt[t],0),dt=TYPES.reduce((s,t)=>s+dev[t],0);
+ const text='تسليم شفت\nالمسلِّم: '+document.getElementById('name').value.trim()+'\nالمستلم: '+receiver
+  +'\nالبطاريات: '+TYPES.filter(t=>batt[t]).map(t=>batt[t]+' '+t).join('، ')+' (الإجمالي '+bt+')'
+  +'\nالأجهزة: '+TYPES.filter(t=>dev[t]).map(t=>dev[t]+' '+t).join('، ')+' (الإجمالي '+dt+')';
+ document.getElementById('hand-out').innerHTML='<div class="rev">'+esc(text).replace(/\n/g,'<br>')+'</div>'
+  +'<button class="ghost" onclick="shareText(window._handText)">مشاركة واتساب</button>';
+ window._handText=text;
+ const log=JSON.parse(localStorage.getItem('mw_log_test')||'[]');
+ log.unshift({at:new Date().toISOString(),html:'<b>تسليم شفت</b> إلى '+esc(receiver)+'<br>'+esc(text).replace(/\n/g,'<br>')});
+ localStorage.setItem('mw_log_test',JSON.stringify(log.slice(0,100)));renderLog();
+}
+async function shareText(text){
+ if(navigator.share){try{await navigator.share({text:text});return}catch(e){if(e.name==='AbortError')return}}
+ try{await navigator.clipboard.writeText(text);alert('اتنسخت الرسالة، الصقها في جروب المخزن على واتساب.')}
+ catch(e){alert(text)}
+}
+function notifyText(e){
+ const lines=[];
+ for(const kind of ['receipt','delivery'])for(const b of ((e.blocks||{})[kind]||[])){
+  if(!b.place)continue;
+  const parts=TYPES.filter(t=>parseInt(b.counts[t]||'0',10)>0).map(t=>b.counts[t]+' بطارية '+t);
+  lines.push('تم '+(kind==='receipt'?'استلام ':'تسليم ')+parts.join(' و')+(kind==='receipt'?' من ':' إلى ')+b.place);
+ }
+ if(e.notes)lines.push(e.notes);
+ return lines.join('\n');
+}
+
 document.getElementById('name').value=localStorage.getItem('mw_name_test')||'Ahmed Abo Hussein';
-render();renderLog();
+render();renderLog();renderInventory();renderHandover();
 </script>
 </body>
 </html>
