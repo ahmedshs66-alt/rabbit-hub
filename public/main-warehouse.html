@@ -280,7 +280,23 @@ async function confirmSend(){
  $('modal-wa').style.display='block';
  $('modal-back').textContent='إغلاق';
  renderDashboard();renderLog();
- sending=false;
+ sending=false;checkDriverCustody();
+}
+
+async function checkDriverCustody(){
+ if(!blocks.receipt)return;
+ for(const b of blocks.receipt){
+  if(!b.place)continue;
+  try{
+   const r=await fetch('https://docs.google.com/spreadsheets/d/1PLNhLqtjpNXgOe1Ahdg1hbWoQ6YAubfJY3-Z33bIE5Q/export?format=csv&gid=1497084483');
+   const csv=await r.text();
+   const row=csv.split('\n').find(l=>l.includes('راجع من '+b.place));
+   if(!row)continue;
+   const cells=row.split(',');const total=parseInt(cells[5]||'0',10);
+   const recv=TYPES.reduce((sum,t)=>sum+parseInt(b.counts[t]||'0',10),0);
+   if(total<recv)alert('تنبيه: عهدة السواق الراجع من '+b.place+' في الشيت '+total+' بس، وانت استلمت '+recv+'. شكلهم ما سجلوش اللي بعتوه على الفورمة، بلغهم في جروب الواتساب يسجلوه.');
+  }catch(e){}
+ }
 }
 async function shareText(text){
  if(navigator.share){try{await navigator.share({text:text});return}catch(e){if(e.name==='AbortError')return}}
