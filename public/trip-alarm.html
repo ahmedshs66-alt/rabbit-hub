@@ -13,7 +13,7 @@ const TRIPS=[["00:30","المعادي 9 - المقطم 7"],["01:00","وسط ال
 let fired={};
 function mins(t){const[a,b]=t.split(':').map(Number);return a*60+b}
 function speak(text){try{const u=new SpeechSynthesisUtterance(text);u.lang='ar-EG';u.rate=.95;speechSynthesis.speak(u)}catch(e){}}
-function beep(){try{const c=new(window.AudioContext||window.webkitAudioContext)();[0,.35,.7].forEach(d=>{const o=c.createOscillator(),g=c.createGain();o.frequency.value=880;o.connect(g);g.connect(c.destination);o.start(c.currentTime+d);o.stop(c.currentTime+d+.25)})}catch(e){}}
+function beep(){try{const c=new(window.AudioContext||window.webkitAudioContext)();const notes=[[523,.4],[587,.4],[659,.4],[784,.8],[659,.4],[784,.4],[880,.8],[784,.4],[659,.4],[587,.4],[523,.9]];let t=c.currentTime;notes.forEach(([f,d])=>{const o=c.createOscillator(),g=c.createGain();o.frequency.value=f;g.gain.setValueAtTime(.9,t);g.gain.exponentialRampToValueAtTime(.01,t+d);o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+d);t+=d})}catch(e){}}
 function alarm(trip){beep();setTimeout(()=>speak('فاضل عشرين دقيقة على طلعة '+trip[1].replace(/[0-9-]/g,'').trim()),900);
  if('Notification' in window&&Notification.permission==='granted'){new Notification('جهز الطلعة',{body:trip[1]+' - خروج '+trip[0]})}}
 function testAlarm(){alarm(["08:30","المعادي 76 - المقطم 43"])}
