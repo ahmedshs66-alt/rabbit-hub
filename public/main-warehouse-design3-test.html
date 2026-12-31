@@ -195,7 +195,7 @@ function notifyText(){
  for(const kind of kinds())for(const b of blocks[kind]){
   if(!b.place)continue;
   const parts=TYPES.filter(t=>parseInt(b.counts[t]||'0',10)>0).map(t=>b.counts[t]+' بطارية '+t);
-  lines.push('تم '+(kind==='receipt'?'استلام ':'تسليم ')+parts.join(' و')+(kind==='receipt'?' من ':' إلى ')+b.place);
+  lines.push((kind==='receipt'?'⬇️🚚🔋 تم استلام':'⬆️🚚🔋 تم تسليم')+'\n'+parts.join(' و'));
  }
  const n=fullNotes();if(n)lines.push(n);
  return lines.join('\n');
