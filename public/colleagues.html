@@ -467,7 +467,7 @@ async function loadSharedLog(){
   const lines=(await r.text()).split('\n').slice(1).filter(Boolean).slice(-30).reverse();
   const rows=lines.map(l=>{const c=l.split('","').map(x=>x.replace(/^"|"$/g,''));const m=c[0].match(/(\d+)\/(\d+)\/(\d+) (\d+):(\d+):(\d+)/);const iso=m?new Date(+m[3],+m[2]-1,+m[1],+m[4],+m[5],+m[6]).toISOString():c[0];return {at:iso,name:c[1],kind:c[14]||'',html:(c[14]||'')+' — '+(c[1]||'')}});
   const key=location.pathname.includes('colleagues')?'mw_log_col':'mw_log';
-  const old=JSON.parse(localStorage.getItem(key)||'[]');
+  const old=JSON.parse(localStorage.getItem(key)||'[]').filter(x=>!isNaN(new Date(x.at)));
   const merged=[...old];rows.forEach(x=>{if(!merged.find(y=>y.at===x.at))merged.push(x)});
   localStorage.setItem(key,JSON.stringify(merged.slice(0,100)));renderLog();
  }catch(e){}
