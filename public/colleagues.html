@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="/main-warehouse.webmanifest"><meta name="theme-color" content="#009646"><title>Rabbit Hub — المخزن الرئيسي (تجريبي)</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,'Segoe UI',Tahoma,Arial,sans-serif;background:#f4f8f5;color:#16342a}
+main{max-width:560px;margin:0 auto;padding:0 14px 40px}
+.head{background:#007a44;color:#fff;border-radius:0 0 28px 28px;padding:20px 18px 24px;margin:0 -14px 16px;position:relative}
+.head h1{margin:0;font-size:30px}.head p{margin:5px 0 0;color:#dcf5e4}
+.head .hello{font-size:21px;font-weight:800;color:#fff;margin-top:14px}
+.menu{position:absolute;left:16px;top:18px;background:rgba(255,255,255,.18);border:none;color:#fff;font-size:22px;border-radius:13px;padding:7px 15px}
+.card{background:#fff;border-radius:24px;padding:18px;margin-bottom:14px;box-shadow:0 5px 18px rgba(0,60,35,.10)}
+.card h3{margin:0 0 12px;font-size:20px}
+label{display:block;font-weight:700;margin:12px 0 7px}
+input[type=text],textarea{width:100%;padding:13px;border:2px solid #d7e6da;border-radius:15px;font-size:17px;font-family:inherit;background:#fbfdfb;color:#16342a}
+.muted{color:#5c7a68}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:11px;margin-bottom:14px}
+.kpi{background:#fff;border-radius:20px;padding:15px 6px;text-align:center;box-shadow:0 5px 18px rgba(0,60,35,.10)}
+.kpi b{display:flex;align-items:center;justify-content:center;width:72px;height:72px;border-radius:50%;color:#fff;font-size:27px;margin:0 auto 8px}
+.kpi span{color:#5c7a68;font-size:14px;font-weight:700}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:13px;margin-bottom:14px}
+.tile{background:#fff;border:none;border-radius:22px;padding:20px 8px;font-family:inherit;font-size:18px;font-weight:800;color:#1d4534;box-shadow:0 5px 18px rgba(0,60,35,.10);cursor:pointer}
+.tile i{display:flex;align-items:center;justify-content:center;width:62px;height:62px;border-radius:50%;color:#fff;font-style:normal;font-size:29px;margin:0 auto 9px}
+.avail-row{display:grid;grid-template-columns:52px 1fr 70px;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid #edf3ee}
+.badge{display:inline-flex;align-items:center;justify-content:center;width:46px;height:46px;border-radius:50%;color:#fff;font-weight:900;font-size:20px}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+.tab{border:none;border-radius:15px;padding:13px 4px;font-family:inherit;font-size:17px;font-weight:800;background:#eef5ef;color:#23483a;cursor:pointer}
+.tab.on{background:#009646;color:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:2px solid #d7e6da;background:#fbfdfb;color:#23483a;border-radius:999px;padding:10px 16px;font-family:inherit;font-size:16px;font-weight:700;cursor:pointer}
+.chip.on{background:#009646;border-color:#009646;color:#fff}
+.types{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;text-align:center}
+.types input{text-align:center;font-weight:900;font-size:20px}
+.big{width:100%;border:none;border-radius:18px;padding:17px;font-family:inherit;font-size:20px;font-weight:900;background:#009646;color:#fff;cursor:pointer;margin-top:14px}
+.ghost{width:100%;border:2px solid #cfe5d4;border-radius:16px;padding:13px;font-family:inherit;font-size:17px;font-weight:800;background:#eef7f0;color:#0a6e3e;cursor:pointer;margin-top:10px}
+.wa{background:#25be64}
+.err{color:#b3261e;font-weight:700;min-height:22px;margin-top:8px}
+.logitem{padding:13px 0;border-bottom:1px solid #edf3ee;line-height:1.8}
+.modal{position:fixed;inset:0;background:rgba(10,30,18,.55);display:none;align-items:flex-end;justify-content:center;z-index:9}
+.modal.open{display:flex}
+.sheet{background:#fff;width:100%;max-width:560px;border-radius:26px 26px 0 0;padding:20px;max-height:90vh;overflow:auto}
+.rev{line-height:1.9;font-size:17px;background:#eef7f0;border:2px solid #bfe0cb;border-radius:16px;padding:14px}
+.inv-row{display:grid;grid-template-columns:52px 1fr 1fr 62px;gap:9px;align-items:end;padding:11px 0;border-bottom:1px solid #edf3ee}
+.inv-row label{margin:0 0 6px;font-size:14px;color:#5c7a68}
+.inv-row input{text-align:center;font-weight:900;font-size:19px;padding:11px 4px}
+.total-box{text-align:center;font-weight:900;font-size:22px;padding-bottom:10px}
+footer{text-align:center;color:#7d9687;font-size:14px;margin-top:8px}
+.screen{display:none}.screen.on{display:block}.back{border:none;background:#eef7f0;color:#0a6e3e;border-radius:14px;padding:11px 20px;font-family:inherit;font-size:17px;font-weight:800;cursor:pointer;margin-bottom:12px}
+</style></head><body><main>
+<div class="head"><button class="menu" onclick="show('log')">☰</button>
+<h1>Rabbit Hub</h1><p>المخزن الرئيسي — نسخة الزمايل</p>
+</div>
+
+<div class="screen on" id="screen-home"><div class="card"><label for="name">👨‍💼 اسم المسؤول</label>
+<select id="name" style="width:100%;padding:13px;border:2px solid #d7e6da;border-radius:15px;font-size:17px;font-family:inherit;background:#fbfdfb;color:#16342a"><option value="">اختار اسمك من القايمة</option><option>👨‍💼 Ahmed Abo Hussein ✍️</option><option>Ibrahim Mohamed</option><option>Ahmed Abou El Dahab</option><option>Ahmed Sherif</option><option>Ahmed Ali</option><option>Salem Mohamed</option><option>Omar Sokar</option><option>Mohamed Emad</option><option>Mohamed Hany</option><option>Mohamed Hesham</option><option>Mahmoud Adel</option></select></div>
+
+<div class="kpis">
+<div class="kpi"><b style="background:#009646" id="kpi-total">0</b><span>إجمالي البطاريات</span></div>
+<div class="kpi"><b style="background:#008cc1" id="kpi-in">0</b><span>استلام الشفت</span></div>
+<div class="kpi"><b style="background:#7b4bb7" id="kpi-out">0</b><span>تسليم الشفت</span></div>
+</div>
+
+<div class="card"><h3>المتاح في المخزن</h3><div id="avail"></div></div>
+
+<div class="grid">
+<button class="tile" onclick="goMove('receipt')"><i style="background:#009646">↓</i>الاستلامات</button>
+<button class="tile" onclick="goMove('delivery')"><i style="background:#7b4bb7">↑</i>التسليمات</button>
+<button class="tile" onclick="goStart()"><i style="background:#0aa06e">◉</i>أرصدة بداية الشفت</button>
+<button class="tile" onclick="show('inventory')"><i style="background:#f08c00">▦</i>جرد البطاريات</button>
+<button class="tile" onclick="show('handover')"><i style="background:#008cc1">⇄</i>تسليم الشفت</button>
+<button class="tile" onclick="show('log')"><i style="background:#25be64">✉</i>تبليغ واتساب</button>
+<button class="tile" onclick="show('log')"><i style="background:#5a6978">☰</i>سجل الشفت</button>
+<button class="tile" onclick="show('alarm')"><i style="background:#e91e63">♪</i>منبه الطلعات</button>
+<button class="tile" onclick="installApp()"><i style="background:#009646">⬇</i>تثبيت التطبيق</button>
+</div>
+
+</div><div class="screen" id="screen-movement"><button class="back" onclick="show('home')">→ رجوع</button><div class="card" id="movement-card">
+<div class="tabs">
+<button class="tab" id="tab-receipt" onclick="setMode('receipt')">استلام</button>
+<button class="tab" id="tab-delivery" onclick="setMode('delivery')">تسليم</button>
+<button class="tab" id="tab-both" onclick="setMode('both')">الاتنين</button>
+</div>
+<div id="blocks"></div>
+<button class="ghost" id="add-block" onclick="addBlock()">+ إضافة مخزن تاني</button>
+<label>أجهزة</label><div class="types" id="devices"></div>
+<label>ملاحظات</label><textarea id="notes" rows="2" placeholder="أي ملاحظة إضافية"></textarea>
+<div class="err" id="err"></div>
+<button class="big" onclick="review()">مراجعة وإرسال</button>
+</div>
+
+</div><div class="screen" id="screen-inventory"><button class="back" onclick="show('home')">→ رجوع</button><div class="card" id="inventory-card"><h3>جرد المتاح في المخزن</h3>
+<p class="muted">بعد كل طلعة: دخل مشحون وع الشاحن لكل نوع، والتوتال يتحسب تلقائي.</p>
+<div class="tabs" style="grid-template-columns:1fr 1fr">
+<button class="tab" id="inv-tab-types" onclick="setInvMode('types')">جرد بالأنواع فقط</button>
+<button class="tab on" id="inv-tab-charged" onclick="setInvMode('charged')">جرد مشحون وع الشاحن</button>
+</div>
+<div id="inv-types" style="display:none"><label>إجمالي كل نوع</label><div class="types" id="inv-type-boxes"></div></div>
+<div id="inv"></div>
+<button class="big wa" onclick="sendInventory()">إرسال الجرد واتساب</button>
+<button class="ghost" onclick="saveInventory(true)">حفظ الجرد بس</button>
+</div>
+
+</div><div class="screen" id="screen-handover"><button class="back" onclick="show('home')">→ رجوع</button><div class="card" id="handover-card"><h3>تسليم الشفت</h3>
+<label>اسم المستلم</label><input type="text" id="receiver" placeholder="اسم اللي هيستلم الشفت">
+<label>البطاريات كل نوع</label><div class="types" id="hand-batt"></div>
+<label>الأجهزة بالأنواع</label><div class="types" id="hand-dev"></div>
+<div class="err" id="hand-err"></div>
+<button class="big" style="background:#7b4bb7" onclick="handover()">تسليم الشفت</button>
+<div id="hand-out" style="margin-top:12px"></div>
+</div>
+
+</div><div class="screen" id="screen-log"><button class="back" onclick="show('home')">→ رجوع</button><div class="card" id="log-card"><h3>سجل عملياتي</h3><div id="log"></div></div>
+</div><footer>Created by Ahmed Abou Hussein</footer>
+<div class="screen" id="screen-alarm"><button class="back" onclick="show('home')">→ رجوع</button><div class="card">
+<h3>منبه الطلعات</h3><p class="muted">تنبيه قبل خروج كل طلعة بـ20 دقيقة بالنغمة الموسيقية وبعدها الصوت.</p>
+<div class="rev" id="alarm-next">...</div>
+<button class="big" onclick="enableAlarm()">تفعيل المنبه والإشعارات</button>
+<button class="ghost" onclick="testAlarm()">تجربة صوت التنبيه</button>
+<p class="muted" id="alarm-status"></p><div id="alarm-list"></div></div></div>
+</main>
+
+<div class="modal" id="modal"><div class="sheet">
+<h3 id="modal-title">راجع قبل الإرسال</h3>
+<div class="rev" id="modal-body"></div>
+<p class="muted">بعد الإرسال التعديل من هنا مش هيسمع في شيت المدير، فراجع الأعداد كويس.</p>
+<button class="big" id="modal-send" onclick="confirmSend()">تأكيد وإرسال</button>
+<button class="big wa" id="modal-wa" style="display:none" onclick="notifyWhatsApp()">تبليغ واتساب لجروب المخزن</button>
+<button class="ghost" id="modal-back" onclick="closeModal()">رجوع للتعديل</button>
+</div></div>
+
+<script>
+const TYPES=['S','C','N','Y'];
+const COLORS={S:'#009646',C:'#00a0be',N:'#8b5cf6',Y:'#f08c00'};
+const RECEIPT=['المقطم','وسط البلد','مصر الجديدة','المعادي','الرحاب','المنصورة','حلوان','الاسكندرية','الصيانة','الأجهزة','رصيد افتتاحي أو مورد'];
+const DELIVERY=['المقطم','وسط البلد','مصر الجديدة','المعادي','الرحاب','المنصورة','حلوان','الاسكندرية','الصيانة','الأجهزة'];
+let mode='receipt';
+let blocks={receipt:[{place:'',counts:{}}],delivery:[{place:'',counts:{}}]};
+let lastNotify='';
+const $=id=>document.getElementById(id);
+const clean=v=>String(v||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^0-9]/g,'');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function show(s){document.querySelectorAll('.screen').forEach(el=>el.classList.remove('on'));$('screen-'+s).classList.add('on');window.scrollTo(0,0);renderDashboard()}
+function go(id){show(id.replace('-card',''))}
+function goMove(m){setMode(m);show('movement')}
+function setMode(m){mode=m;render()}
+function kinds(){return mode==='both'?['receipt','delivery']:[mode]}
+function typeBoxes(prefix,vals,oninput){
+ return TYPES.map(t=>'<div><span class="badge" style="background:'+COLORS[t]+';margin-bottom:7px">'+t+'</span>'
+ +'<input type="text" id="'+prefix+'-'+t+'" inputmode="numeric" placeholder="0" value="'+(vals&&vals[t]?vals[t]:'')+'"'+(oninput?' oninput="'+oninput+'"':'')+'></div>').join('');
+}
+function render(){
+ ['receipt','delivery','both'].forEach(m=>$('tab-'+m).classList.toggle('on',mode===m));
+ $('add-block').style.display=mode==='both'?'none':'block';
+ let h='';
+ for(const kind of kinds()){
+  blocks[kind].forEach((b,i)=>{
+   const places=kind==='receipt'?RECEIPT:DELIVERY;
+   h+='<label>'+(kind==='receipt'?'هتستلم من مين؟':'هتسلم لمين؟')+'</label><div class="chips">'
+    +places.map(p=>'<button class="chip'+(b.place===p?' on':'')+'" onclick="pick(\''+kind+'\','+i+',\''+p+'\')">'+p+'</button>').join('')+'</div>'
+    +'<label>البطاريات</label><div class="types">'+typeBoxes(kind+i,b.counts,'saveCounts()')+'</div>';
+  });
+ }
+ $('blocks').innerHTML=h;
+ $('devices').innerHTML=typeBoxes('dev',null);
+}
+function pick(kind,i,p){saveCounts();blocks[kind][i].place=p;render()}
+function saveCounts(){
+ for(const kind of kinds())blocks[kind].forEach((b,i)=>{TYPES.forEach(t=>{const el=$(kind+i+'-'+t);if(el)b.counts[t]=clean(el.value)})});
+}
+function addBlock(){saveCounts();blocks[mode].push({place:'',counts:{}});render()}
+function deviceParts(){const o={};TYPES.forEach(t=>o[t]=clean($('dev-'+t).value));return o}
+function fullNotes(){
+ const dev=deviceParts();
+ const parts=TYPES.filter(t=>parseInt(dev[t]||'0',10)>0).map(t=>'\u2066'+dev[t]+' '+t+'\u2069');
+ const notes=$('notes').value.trim();
+ const devLine=parts.length?'أجهزة '+(mode==='delivery'?'تسليم':'استلام')+': '+parts.join('، '):'';
+ return [devLine,notes].filter(Boolean).join('\n');
+}
+function summary(){
+ saveCounts();
+ const lines=['<b>المسؤول:</b> '+esc($('name').value.trim())];
+ for(const kind of kinds())for(const b of blocks[kind]){
+  if(!b.place)continue;
+  const parts=TYPES.filter(t=>parseInt(b.counts[t]||'0',10)>0).map(t=>b.counts[t]+' '+t);
+  lines.push((kind==='receipt'?'استلام من ':'تسليم إلى ')+esc(b.place)+': '+parts.join('، '));
+ }
+ const n=fullNotes();if(n)lines.push('<b>ملاحظات:</b> '+esc(n).replace(/\n/g,'<br>'));
+ return lines.join('<br>');
+}
+function validate(){
+ if(!$('name').value.trim())return 'اكتب اسم المسؤول.';
+ saveCounts();
+ for(const kind of kinds())for(const b of blocks[kind]){
+  const sum=TYPES.reduce((s,t)=>s+parseInt(b.counts[t]||'0',10),0);
+  if(sum>0&&!b.place)return 'اختار '+(kind==='receipt'?'هتستلم من مين':'هتسلم لمين')+'.';
+  if(b.place&&sum===0)return 'دخل عدد بطاريات واحد على الأقل لـ'+b.place+'.';
+ }
+ const any=kinds().some(kind=>blocks[kind].some(b=>b.place));
+ if(!any)return 'اختار مخزن ودخل الأعداد.';
+ return '';
+}
+const MAP={"receipt": {"المقطم": {"page": 2, "S": 163788555, "C": 610496008, "N": 1722647130, "Y": 156503792, "next": 989023087}, "وسط البلد": {"page": 3, "S": 458912807, "C": 1208951440, "N": 1998529795, "Y": 226303895, "next": 414203544}, "مصر الجديدة": {"page": 4, "S": 1205205554, "C": 1535448824, "N": 1199115879, "Y": 1525693591, "next": 263307154}, "المعادي": {"page": 5, "S": 1982953983, "C": 318522424, "N": 634259244, "Y": 844175708, "next": 823344975}, "الرحاب": {"page": 9, "S": 1810308057, "C": 1415652529, "N": 997365308, "Y": 179967367, "next": 1420287740}, "المنصورة": {"page": 10, "S": 135703133, "C": 1799107817, "N": 1246089539, "Y": 761343050, "next": 1546369889}, "حلوان": {"page": 11, "S": 1438364494, "C": 635438204, "N": 764463201, "Y": 1005391279, "next": 326711494}, "الاسكندرية": {"page": 12, "S": 962758444, "C": 116764367, "N": 89048490, "Y": 1763380629, "next": 142969465}, "الصيانة": {"page": 6, "S": 673437736, "C": 1088396608, "N": 1001395463, "Y": 255960419, "next": 1407366314}, "الأجهزة": {"page": 8, "S": 390831771, "C": 1826844637, "N": 445194452, "Y": 749329725, "next": 1447605669}, "رصيد افتتاحي أو مورد": {"page": 7, "S": 59485574, "C": 819474335, "N": 1434059405, "Y": 1371075359, "next": 1676386780}}, "delivery": {"المقطم": {"page": 14, "S": 956696500, "C": 996058105, "N": 1303995989, "Y": 1448691606, "next": 57713779}, "وسط البلد": {"page": 15, "S": 310878231, "C": 271839493, "N": 1066880532, "Y": 837209187, "next": 1013721828}, "مصر الجديدة": {"page": 16, "S": 1717016665, "C": 746566916, "N": 117388189, "Y": 295167653, "next": 703192089}, "المعادي": {"page": 17, "S": 1711546325, "C": 521043159, "N": 1081036247, "Y": 1996858821, "next": 1880521799}, "الرحاب": {"page": 20, "S": 727572861, "C": 1855988552, "N": 70336773, "Y": 1876912262, "next": 1140410136}, "المنصورة": {"page": 21, "S": 1664979291, "C": 1591232116, "N": 1027094550, "Y": 629005952, "next": 662090842}, "حلوان": {"page": 22, "S": 2146369188, "C": 620950093, "N": 222071262, "Y": 1466081851, "next": 2084663712}, "الاسكندرية": {"page": 23, "S": 248467765, "C": 1513399154, "N": 622064130, "Y": 1235356504, "next": 411210663}, "الصيانة": {"page": 18, "S": 795657942, "C": 158263726, "N": 1428235485, "Y": 897515076, "next": 1264817217}, "الأجهزة": {"page": 19, "S": 1203487675, "C": 125734283, "N": 1713521440, "Y": 1599828970, "next": 935035073}}};
+function buildParams(){
+ const p=new URLSearchParams();
+ const name=$('name').value.trim();
+ p.set('entry.1194848973',name);
+ p.set('entry.1282984452',mode==='receipt'?'استلام':mode==='delivery'?'تسليم':'الاتنين مع بعض');
+ const history=[0];
+ if(mode!=='delivery'){
+  history.push(1);
+  const bs=blocks.receipt.filter(b=>b.place);
+  p.set('entry.1042095078',bs[0].place);
+  bs.forEach((b,i)=>{
+   const m=MAP.receipt[b.place];history.push(m.page);
+   for(const t of TYPES)if(b.counts[t])p.set('entry.'+m[t],b.counts[t]);
+   const next=bs[i+1];
+   p.set('entry.'+m.next,next?'استلام كمان من '+next.place:(mode==='both'?'كمل على التسليم':'خلاص، ابعت'));
+  });
+ }
+ if(mode!=='receipt'){
+  history.push(13);
+  p.set('entry.441363127',name);
+  const bs=blocks.delivery.filter(b=>b.place);
+  p.set('entry.306534537',bs[0].place);
+  bs.forEach((b,i)=>{
+   const m=MAP.delivery[b.place];history.push(m.page);
+   for(const t of TYPES)if(b.counts[t])p.set('entry.'+m[t],b.counts[t]);
+   const next=bs[i+1];
+   p.set('entry.'+m.next,next?'تسليم كمان إلى '+next.place:'لا، خلاص');
+  });
+ }
+ history.push(24);
+ const notes=fullNotes();
+ if(notes)p.set('entry.1055440540',notes);
+ p.append('entry.694250487','راجعت البيانات وهي صحيحة');
+ p.set('pageHistory',history.join(','));
+ p.set('fbzx','-551105052783859426');
+ p.set('fvv','1');
+ return p;
+}
+
+function notifyText(){
+ saveCounts();const lines=[];
+ for(const kind of kinds())for(const b of blocks[kind]){
+  if(!b.place)continue;
+  const parts=TYPES.filter(t=>parseInt(b.counts[t]||'0',10)>0).map(t=>b.counts[t]+' بطارية '+t);
+  lines.push((kind==='receipt'?'🟢 تم استلام':'🟣 تم تسليم')+'\n'+parts.join('\n'));
+ }
+ const n=fullNotes().replace('أجهزة استلام:','أجهزة:').replace('أجهزة تسليم:','أجهزة:');if(n)lines.push(n);
+ return lines.join('\n');
+}
+function review(){
+ const e=validate();$('err').textContent=e;if(e)return;
+ localStorage.setItem('mw_name_col',$('name').value.trim());
+ $('modal-title').textContent='راجع قبل الإرسال';
+ $('modal-body').innerHTML=summary();
+ $('modal-send').style.display='block';$('modal-send').disabled=false;$('modal-send').textContent='تأكيد وإرسال';
+ $('modal-wa').style.display='none';$('modal-back').textContent='رجوع للتعديل';
+ $('modal').classList.add('open');
+}
+function closeModal(){$('modal').classList.remove('open')}
+let sending=false;
+async function confirmSend(){
+ if(sending)return;sending=true;
+ const btn=$('modal-send');btn.disabled=true;btn.textContent='بيتبعت...';
+ lastNotify=notifyText();lastPlace=(kinds().flatMap(k=>blocks[k]).find(b=>b.place)||{}).place||'';
+ try{
+  await fetch('https://docs.google.com/forms/d/e/1FAIpQLScjNvMfm9XFWsiulBPobPcGjmRVp5GDc2pCqD-nQHImOIM76A/formResponse',{method:'POST',mode:'no-cors',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:buildParams().toString()});
+ }catch(e){btn.disabled=false;btn.textContent='تأكيد وإرسال';sending=false;$('err').textContent='الإرسال ما تمش، اتأكد من النت وحاول تاني.';closeModal();return}
+ const log=JSON.parse(localStorage.getItem('mw_log_col')||'[]');
+ log.unshift({at:new Date().toISOString(),html:summary(),mode:mode,blocks:JSON.parse(JSON.stringify(blocks)),notify:lastNotify});
+ localStorage.setItem('mw_log_col',JSON.stringify(log.slice(0,100)));
+ btn.textContent='✓ اتبعتت لشيت المدير';
+ $('modal-wa').style.display='block';
+ $('modal-back').textContent='إغلاق';
+ renderDashboard();renderLog();
+ sending=false;checkDriverCustody();
+}
+
+async function checkDriverCustody(){
+ if(!blocks.receipt)return;
+ for(const b of blocks.receipt){
+  if(!b.place)continue;
+  try{
+   const r=await fetch('https://docs.google.com/spreadsheets/d/1PLNhLqtjpNXgOe1Ahdg1hbWoQ6YAubfJY3-Z33bIE5Q/export?format=csv&gid=1497084483');
+   const csv=await r.text();
+   const row=csv.split('\n').find(l=>l.includes('راجع من '+b.place));
+   if(!row)continue;
+   const cells=row.split(',');const total=parseInt(cells[5]||'0',10);
+   const recv=TYPES.reduce((sum,t)=>sum+parseInt(b.counts[t]||'0',10),0);
+   if(total<recv)alert('تنبيه: عهدة السواق الراجع من '+b.place+' في الشيت '+total+' بس، وانت استلمت '+recv+'. شكلهم ما سجلوش اللي بعتوه على الفورمة، بلغهم في جروب الواتساب يسجلوه.');
+  }catch(e){}
+ }
+}
+async function shareText(text){
+ if(navigator.share){try{await navigator.share({text:text});return}catch(e){if(e.name==='AbortError')return}}
+ try{await navigator.clipboard.writeText(text);alert('اتنسخت الرسالة. افتح جروب المخزن على واتساب والصقها.')}
+ catch(e){alert(text)}
+}
+
+const GROUP_LINKS={
+ 'وسط البلد':'https://chat.whatsapp.com/GfQOXiRe9jd55Dc73YmYI2',
+ 'المعادي':'https://chat.whatsapp.com/LSAGRBEsnVcAvlZRCcSBik',
+ 'المقطم':'https://chat.whatsapp.com/BtzrwSU0rc68eLEhs28ike'
+};
+let lastPlace='';
+async function openGroup(text,place){
+ const link=GROUP_LINKS[place];
+ try{await navigator.clipboard.writeText(text)}catch(e){}
+ if(link){window.location.href=link}
+ else shareText(text);
+}
+function notifyWhatsApp(){openGroup(lastNotify,lastPlace)}
+/* inventory: charged / on charger */
+const INV_TYPES=['N','Y','C','S'];
+
+let invMode='charged';
+function goStart(){show('inventory');setInvMode('types')}
+function setInvMode(m){invMode=m;
+ $('inv-tab-types').classList.toggle('on',m==='types');
+ $('inv-tab-charged').classList.toggle('on',m==='charged');
+ $('inv-types').style.display=m==='types'?'block':'none';
+ $('inv').style.display=m==='charged'?'block':'none';
+}
+function renderInvTypes(){
+ const exp=expected();
+ $('inv-type-boxes').innerHTML=typeBoxes('invtype',exp);
+}
+function renderInventory(){
+ const inv=JSON.parse(localStorage.getItem('mw_inv_col')||'null');
+ $('inv').innerHTML=INV_TYPES.map(t=>{
+  const v=inv&&inv[t]?inv[t]:{charged:'',on:''};
+  return '<div class="inv-row"><span class="badge" style="background:'+COLORS[t]+'">'+t+'</span>'
+  +'<div><label>مشحون '+t+'</label><input type="text" id="inv-ch-'+t+'" inputmode="numeric" placeholder="0" value="'+v.charged+'" oninput="invAuto(this)"></div>'
+  +'<div><label>ع الشاحن '+t+'</label><input type="text" id="inv-on-'+t+'" inputmode="numeric" placeholder="0" value="'+v.on+'" oninput="invAuto(this)"></div>'
+  +'<div><label>توتال '+t+'</label><div class="total-box" id="inv-total-'+t+'" style="color:'+COLORS[t]+'">0</div></div></div>';
+ }).join('');
+ invCalc();
+}
+function invVals(){const o={};INV_TYPES.forEach(t=>o[t]={charged:parseInt(clean($('inv-ch-'+t).value)||'0',10),on:parseInt(clean($('inv-on-'+t).value)||'0',10)});return o}
+function invAuto(el){const exp=expected();const t=el.id.slice(-1);const total=exp?exp[t]:null;if(total!==null&&total!==undefined){const v=parseInt(clean(el.value)||'0',10);const other=el.id.includes('inv-ch-')?$('inv-on-'+t):$('inv-ch-'+t);other.value=Math.max(0,total-v)}invCalc()}
+function invCalc(){const v=invVals();INV_TYPES.forEach(t=>$('inv-total-'+t).textContent=v[t].charged+v[t].on)}
+
+function sendInventorySaveOnly(){
+ const o=vals('invtype');const inv={at:new Date().toISOString()};
+ TYPES.forEach(t=>inv[t]={charged:o[t],on:0});
+ localStorage.setItem('mw_inv_col',JSON.stringify(inv));
+ renderDashboard();prefillHandover();
+}
+function saveInventory(showMsg){
+ if(invMode==='types'){sendInventorySaveOnly();if(showMsg)alert('اتحفظ الجرد.');return invVals()}
+ const v=invVals();
+ localStorage.setItem('mw_inv_col',JSON.stringify(Object.assign({at:new Date().toISOString()},v)));
+ renderDashboard();prefillHandover();
+ if(showMsg)alert('اتحفظ الجرد.');
+ return v;
+}
+function inventoryText(v){
+ const lines=['المتاح في المخزن','______'];
+ for(const t of ['N','Y','C']){lines.push('مشحون '+t+' العدد : '+v[t].charged);lines.push('ع الشاحن '+t+' العدد : '+v[t].on)}
+ if(v.S.charged||v.S.on){lines.push('مشحون S العدد : '+v.S.charged);lines.push('ع الشاحن S العدد : '+v.S.on)}
+ lines.push('_____________');
+ for(const t of ['N','Y','C'])lines.push('توتال '+t+' : '+(v[t].charged+v[t].on));
+ if(v.S.charged||v.S.on)lines.push('توتال S : '+(v.S.charged+v.S.on));
+ return lines.join('\n');
+}
+function sendInventory(){
+ if(invMode==='types'){
+  const o=vals('invtype');
+  const inv={at:new Date().toISOString()};
+  TYPES.forEach(t=>inv[t]={charged:o[t],on:0});
+  localStorage.setItem('mw_inv_col',JSON.stringify(inv));
+  renderDashboard();prefillHandover();
+  const total=TYPES.reduce((s,t)=>s+o[t],0);
+  shareText('جرد البطاريات في المخزن\n'+TYPES.filter(t=>o[t]).map(t=>t+' : '+o[t]).join('\n')+'\nالإجمالي : '+total);
+  return;
+ }
+ const v=saveInventory(false);shareText(inventoryText(v));
+}
+/* dashboard */
+function expected(){
+ const inv=JSON.parse(localStorage.getItem('mw_inv_col')||'null');
+ if(!inv)return null;
+ const exp={};TYPES.forEach(t=>exp[t]=inv[t]?(inv[t].charged||0)+(inv[t].on||0):0);
+ const log=JSON.parse(localStorage.getItem('mw_log_col')||'[]');
+ for(const e of log){
+  if(!e.blocks||new Date(e.at)<new Date(inv.at))continue;
+  for(const kind of ['receipt','delivery'])for(const b of (e.blocks[kind]||[])){
+   if(!b.place)continue;
+   TYPES.forEach(t=>{const v=parseInt(b.counts[t]||'0',10);exp[t]+=kind==='receipt'?v:-v});
+  }
+ }
+ return exp;
+}
+function renderDashboard(){
+ const hr=new Date().getHours();
+ const exp=expected();
+ $('kpi-total').textContent=exp?TYPES.reduce((s,t)=>s+exp[t],0):0;
+ const log=JSON.parse(localStorage.getItem('mw_log_col')||'[]');
+ let inn=0,out=0;const today=new Date().toDateString();
+ for(const e of log){if(new Date(e.at).toDateString()!==today||!e.blocks)continue;
+  for(const kind of ['receipt','delivery'])for(const b of (e.blocks[kind]||[])){
+   const sum=TYPES.reduce((s,t)=>s+parseInt(b.counts[t]||'0',10),0);
+   if(kind==='receipt')inn+=sum;else out+=sum;}}
+ $('kpi-in').textContent=inn;$('kpi-out').textContent=out;
+ const inv=JSON.parse(localStorage.getItem('mw_inv_col')||'null');
+ $('avail').innerHTML=INV_TYPES.map(t=>{
+  const ch=inv&&inv[t]?inv[t].charged||0:0,on=inv&&inv[t]?inv[t].on||0:0;
+  const total=exp?exp[t]:ch+on;
+  return '<div class="avail-row"><span class="badge" style="background:'+COLORS[t]+'">'+t+'</span>'
+  +'<span></span>'
+  +'<b style="text-align:center;font-size:22px;color:'+COLORS[t]+'">'+total+'</b></div>';
+ }).join('')+(inv?'':'<p class="muted">احفظ جرد المتاح الأول عشان الأعداد تظهر هنا.</p>');
+}
+/* handover */
+function renderHandover(){
+ $('hand-batt').innerHTML=typeBoxes('hand-batt',null);
+ $('hand-dev').innerHTML=typeBoxes('hand-dev',null);
+ prefillHandover();
+}
+function prefillHandover(){const exp=expected();if(!exp)return;TYPES.forEach(t=>{const el=$('hand-batt-'+t);if(el)el.value=exp[t]})}
+function vals(prefix){const o={};TYPES.forEach(t=>o[t]=parseInt(clean($(prefix+'-'+t).value)||'0',10));return o}
+function handover(){
+ const receiver=$('receiver').value.trim();
+ if(!receiver){$('hand-err').textContent='اكتب اسم المستلم.';return}
+ $('hand-err').textContent='';
+ const batt=vals('hand-batt'),dev=vals('hand-dev');
+ const bt=TYPES.reduce((s,t)=>s+batt[t],0),dt=TYPES.reduce((s,t)=>s+dev[t],0);
+ const text='تسليم شفت\nالمسلِّم: '+$('name').value.trim()+'\nالمستلم: '+receiver
+  +'\nالبطاريات: '+TYPES.filter(t=>batt[t]).map(t=>batt[t]+' '+t).join('، ')+' (الإجمالي '+bt+')'
+  +'\nالأجهزة: '+TYPES.filter(t=>dev[t]).map(t=>dev[t]+' '+t).join('، ')+' (الإجمالي '+dt+')';
+ window._handText=text;
+ $('hand-out').innerHTML='<div class="rev">'+esc(text).replace(/\n/g,'<br>')+'</div>'
+  +'<button class="big wa" onclick="shareText(window._handText)">تبليغ واتساب</button>';
+ const log=JSON.parse(localStorage.getItem('mw_log_col')||'[]');
+ log.unshift({at:new Date().toISOString(),html:'<b>تسليم شفت</b> إلى '+esc(receiver)+'<br>'+esc(text).replace(/\n/g,'<br>'),notify:text});
+ localStorage.setItem('mw_log_col',JSON.stringify(log.slice(0,100)));renderLog();
+}
+/* log */
+function renderLog(){
+ const log=JSON.parse(localStorage.getItem('mw_log_col')||'[]');
+ $('log').innerHTML=log.length?log.map((x,i)=>{
+  const when=new Date(x.at).toLocaleString('en-GB',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
+  return '<div class="logitem"><span class="muted">'+when+'</span><br>'+x.html
+  +(x.notify?'<br><button class="ghost" style="width:auto;padding:9px 20px" onclick="shareText(JSON.parse(localStorage.getItem(\'mw_log_col\')||\'[]\')['+i+'].notify)">تبليغ واتساب</button>':'')
+  +'</div>';
+ }).join(''):'<p class="muted">لسة مفيش عمليات.</p>';
+}
+$('name').value='👨‍💼 Ahmed Abo Hussein ✍️';localStorage.setItem('mw_name_col','👨‍💼 Ahmed Abo Hussein ✍️');
+render();renderInventory();renderInvTypes();renderHandover();renderLog();renderDashboard();
+
+const TRIPS=[["00:30","المعادي 9 - المقطم 7"],["01:00","وسط البلد 25 - شبرا 0"],["01:30","مصر الجديدة 4"],["04:30","المعادي 15 - المقطم 4"],["05:00","وسط البلد 19 - شبرا 1"],["05:30","مصر الجديدة 2"],["08:30","المعادي 76 - المقطم 43"],["09:00","وسط البلد 92 - شبرا 13"],["09:30","مصر الجديدة 14"],["12:30","المعادي 24 - المقطم 14"],["13:00","وسط البلد 37 - شبرا 4"],["13:30","مصر الجديدة 6"],["16:00","وسط البلد 71 - شبرا 4"],["16:30","المعادي 55 - المقطم 47"],["17:30","مصر الجديدة 11"],["20:30","المعادي 26 - المقطم 40"],["21:00","وسط البلد 84 - شبرا 3"],["21:30","مصر الجديدة 7"]];
+let fired={},deferred=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e});
+async function installApp(){if(deferred){deferred.prompt();await deferred.userChoice;deferred=null}else alert('من كروم: دوس ⋮ وبعدين تثبيت التطبيق أو إضافة إلى الشاشة الرئيسية')}
+function mins(t){const[a,b]=t.split(':').map(Number);return a*60+b}
+function speakAlarm(text){try{const u=new SpeechSynthesisUtterance(text);u.lang='ar-EG';speechSynthesis.speak(u)}catch(e){}}
+function tone(){try{const c=new(window.AudioContext||window.webkitAudioContext)();const notes=[[523,.4],[587,.4],[659,.4],[784,.8],[659,.4],[784,.4],[880,.8],[784,.4],[659,.4],[587,.4],[523,.9]];let t=c.currentTime;notes.forEach(([f,d])=>{const o=c.createOscillator(),g=c.createGain();o.frequency.value=f;g.gain.setValueAtTime(.9,t);g.gain.exponentialRampToValueAtTime(.01,t+d);o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+d);t+=d})}catch(e){}}
+function fireAlarm(trip){tone();setTimeout(()=>speakAlarm('فاضل عشرين دقيقة على طلعة '+trip[1].replace(/[0-9-]/g,'').trim()),5600);if('Notification' in window&&Notification.permission==='granted')new Notification('جهز الطلعة',{body:trip[1]+' - خروج '+trip[0]})}
+function testAlarm(){fireAlarm(["08:30","المعادي 76 - المقطم 43"])}
+async function enableAlarm(){let p='غير مدعومة';if('Notification' in window)p=await Notification.requestPermission();document.getElementById('alarm-status').textContent='حالة الإشعارات: '+p;testAlarm()}
+function alarmTick(){const now=new Date(),cur=now.getHours()*60+now.getMinutes();let next=null;for(const trip of TRIPS){const key=now.toDateString()+trip[0];if(cur===mins(trip[0])-20&&!fired[key]){fired[key]=1;fireAlarm(trip)}if(mins(trip[0])>cur&&!next)next=trip}if(!next)next=TRIPS[0];const el=document.getElementById('alarm-next');if(el)el.textContent='الطلعة الجاية: '+next[1]+' - خروج '+next[0];const list=document.getElementById('alarm-list');if(list)list.innerHTML=TRIPS.map(t=>'<div class="logitem"><b>'+t[0]+'</b> '+t[1]+'</div>').join('')}
+alarmTick();setInterval(alarmTick,20000);
+if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
+</script></body></html>
