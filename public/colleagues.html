@@ -70,6 +70,7 @@ footer{text-align:center;color:#7d9687;font-size:14px;margin-top:8px}
 <button class="tile" onclick="show('handover')"><i style="background:#008cc1">⇄</i>تسليم الشفت</button>
 <button class="tile" onclick="show('log')"><i style="background:#25be64">✉</i>تبليغ واتساب</button>
 <button class="tile" onclick="show('log')"><i style="background:#5a6978">☰</i>سجل الشفت</button>
+<button class="tile" onclick="show('trips')"><i style="background:#008cc1">▦</i>جدول الطلعات</button>
 <button class="tile" onclick="show('alarm')"><i style="background:#e91e63">♪</i>منبه الطلعات</button>
 <button class="tile" onclick="installApp()"><i style="background:#009646">⬇</i>تثبيت التطبيق</button>
 </div>
@@ -117,6 +118,7 @@ footer{text-align:center;color:#7d9687;font-size:14px;margin-top:8px}
 <button class="big" onclick="enableAlarm()">تفعيل المنبه والإشعارات</button>
 <button class="ghost" onclick="testAlarm()">تجربة صوت التنبيه</button>
 <p class="muted" id="alarm-status"></p><div id="alarm-list"></div></div></div>
+<div class="screen" id="screen-trips"><button class="back" onclick="show('home')">→ رجوع</button><div class="card"><h3>جدول الطلعات</h3><img src="/trip-plan.png" style="width:100%;border-radius:16px"></div></div>
 </main>
 
 <div class="modal" id="modal"><div class="sheet">
