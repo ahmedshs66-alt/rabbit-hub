@@ -315,13 +315,14 @@ function renderInventory(){
  $('inv').innerHTML=INV_TYPES.map(t=>{
   const v=inv&&inv[t]?inv[t]:{charged:'',on:''};
   return '<div class="inv-row"><span class="badge" style="background:'+COLORS[t]+'">'+t+'</span>'
-  +'<div><label>مشحون '+t+'</label><input type="text" id="inv-ch-'+t+'" inputmode="numeric" placeholder="0" value="'+v.charged+'" oninput="invCalc()"></div>'
-  +'<div><label>ع الشاحن '+t+'</label><input type="text" id="inv-on-'+t+'" inputmode="numeric" placeholder="0" value="'+v.on+'" oninput="invCalc()"></div>'
+  +'<div><label>مشحون '+t+'</label><input type="text" id="inv-ch-'+t+'" inputmode="numeric" placeholder="0" value="'+v.charged+'" oninput="invAuto(this)"></div>'
+  +'<div><label>ع الشاحن '+t+'</label><input type="text" id="inv-on-'+t+'" inputmode="numeric" placeholder="0" value="'+v.on+'" oninput="invAuto(this)"></div>'
   +'<div><label>توتال '+t+'</label><div class="total-box" id="inv-total-'+t+'" style="color:'+COLORS[t]+'">0</div></div></div>';
  }).join('');
  invCalc();
 }
 function invVals(){const o={};INV_TYPES.forEach(t=>o[t]={charged:parseInt(clean($('inv-ch-'+t).value)||'0',10),on:parseInt(clean($('inv-on-'+t).value)||'0',10)});return o}
+function invAuto(el){const exp=expected();const t=el.id.slice(-1);const total=exp?exp[t]:null;if(total!==null&&total!==undefined){const v=parseInt(clean(el.value)||'0',10);const other=el.id.includes('inv-ch-')?$('inv-on-'+t):$('inv-ch-'+t);other.value=Math.max(0,total-v)}invCalc()}
 function invCalc(){const v=invVals();INV_TYPES.forEach(t=>$('inv-total-'+t).textContent=v[t].charged+v[t].on)}
 
 function sendInventorySaveOnly(){
