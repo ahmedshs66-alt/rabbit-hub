@@ -163,7 +163,7 @@ function addBlock(){saveCounts();blocks[mode].push({place:'',counts:{}});render(
 function deviceParts(){const o={};TYPES.forEach(t=>o[t]=clean($('dev-'+t).value));return o}
 function fullNotes(){
  const dev=deviceParts();
- const parts=TYPES.filter(t=>parseInt(dev[t]||'0',10)>0).map(t=>dev[t]+' '+t);
+ const parts=TYPES.filter(t=>parseInt(dev[t]||'0',10)>0).map(t=>'\u2066'+dev[t]+' '+t+'\u2069');
  const notes=$('notes').value.trim();
  const devLine=parts.length?'أجهزة '+(mode==='delivery'?'تسليم':'استلام')+': '+parts.join('، '):'';
  return [devLine,notes].filter(Boolean).join('\n');
