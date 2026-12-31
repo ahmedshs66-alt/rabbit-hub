@@ -461,7 +461,7 @@ async function loadSharedLog(){
  try{
   const r=await fetch('https://docs.google.com/spreadsheets/d/1PLNhLqtjpNXgOe1Ahdg1hbWoQ6YAubfJY3-Z33bIE5Q/gviz/tq?tqx=out:csv');
   const lines=(await r.text()).split('\n').slice(1).filter(Boolean).slice(-30).reverse();
-  const rows=lines.map(l=>{const c=l.split('","').map(x=>x.replace(/^"|"$/g,''));return {at:c[0],name:c[1],kind:c[14]||'',html:(c[14]||'')+' — '+(c[1]||'')}});
+  const rows=lines.map(l=>{const c=l.split('","').map(x=>x.replace(/^"|"$/g,''));const m=c[0].match(/(\d+)\/(\d+)\/(\d+) (\d+):(\d+):(\d+)/);const iso=m?new Date(+m[3],+m[2]-1,+m[1],+m[4],+m[5],+m[6]).toISOString():c[0];return {at:iso,name:c[1],kind:c[14]||'',html:(c[14]||'')+' — '+(c[1]||'')}});
   const key=location.pathname.includes('colleagues')?'mw_log_col':'mw_log';
   const old=JSON.parse(localStorage.getItem(key)||'[]');
   const merged=[...old];rows.forEach(x=>{if(!merged.find(y=>y.at===x.at))merged.push(x)});
