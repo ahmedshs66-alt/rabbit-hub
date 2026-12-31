@@ -65,6 +65,7 @@ footer{text-align:center;color:#7d9687;font-size:14px;margin-top:8px}
 <div class="grid">
 <button class="tile" onclick="goMove('receipt')"><i style="background:#009646">↓</i>الاستلامات</button>
 <button class="tile" onclick="goMove('delivery')"><i style="background:#7b4bb7">↑</i>التسليمات</button>
+<button class="tile" onclick="goStart()"><i style="background:#0aa06e">◉</i>أرصدة بداية الشفت</button>
 <button class="tile" onclick="show('inventory')"><i style="background:#f08c00">▦</i>جرد البطاريات</button>
 <button class="tile" onclick="show('handover')"><i style="background:#008cc1">⇄</i>تسليم الشفت</button>
 <button class="tile" onclick="show('log')"><i style="background:#25be64">✉</i>تبليغ واتساب</button>
@@ -245,6 +246,7 @@ function notifyWhatsApp(){openGroup(lastNotify,lastPlace)}
 const INV_TYPES=['N','Y','C','S'];
 
 let invMode='charged';
+function goStart(){show('inventory');setInvMode('types')}
 function setInvMode(m){invMode=m;
  $('inv-tab-types').classList.toggle('on',m==='types');
  $('inv-tab-charged').classList.toggle('on',m==='charged');
