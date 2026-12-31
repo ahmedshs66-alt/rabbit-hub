@@ -376,6 +376,6 @@ function renderLog(){
   +'</div>';
  }).join(''):'<p class="muted">لسة مفيش عمليات.</p>';
 }
-$('name').value='👨‍💼 Ahmed Abo Hussein ✍️';localStorage.setItem('mw_name_test','👨‍💼 Ahmed Abo Hussein ✍️');
+$('name').value=localStorage.getItem('mw_name_test')||'👨‍💼 Ahmed Abo Hussein ✍️';$('name').addEventListener('input',()=>localStorage.setItem('mw_name_test',$('name').value.trim()));
 render();renderInventory();renderInvTypes();renderHandover();renderLog();renderDashboard();
 </script></body></html>
