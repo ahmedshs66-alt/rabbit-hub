@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Rabbit Hub — المخزن الرئيسي (تجريبي)</title>
+<link rel="manifest" href="/main-warehouse.webmanifest"><meta name="theme-color" content="#009646"><title>Rabbit Hub — المخزن الرئيسي (تجريبي)</title>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,'Segoe UI',Tahoma,Arial,sans-serif;background:#f4f8f5;color:#16342a}
 main{max-width:560px;margin:0 auto;padding:0 14px 40px}
@@ -70,6 +70,8 @@ footer{text-align:center;color:#7d9687;font-size:14px;margin-top:8px}
 <button class="tile" onclick="show('handover')"><i style="background:#008cc1">⇄</i>تسليم الشفت</button>
 <button class="tile" onclick="show('log')"><i style="background:#25be64">✉</i>تبليغ واتساب</button>
 <button class="tile" onclick="show('log')"><i style="background:#5a6978">☰</i>سجل الشفت</button>
+<button class="tile" onclick="show('alarm')"><i style="background:#e91e63">♪</i>منبه الطلعات</button>
+<button class="tile" onclick="installApp()"><i style="background:#009646">⬇</i>تثبيت التطبيق</button>
 </div>
 
 </div><div class="screen" id="screen-movement"><button class="back" onclick="show('home')">→ رجوع</button><div class="card" id="movement-card">
@@ -109,6 +111,12 @@ footer{text-align:center;color:#7d9687;font-size:14px;margin-top:8px}
 
 </div><div class="screen" id="screen-log"><button class="back" onclick="show('home')">→ رجوع</button><div class="card" id="log-card"><h3>سجل عملياتي</h3><div id="log"></div></div>
 </div><footer>Created by Ahmed Abou Hussein</footer>
+<div class="screen" id="screen-alarm"><button class="back" onclick="show('home')">→ رجوع</button><div class="card">
+<h3>منبه الطلعات</h3><p class="muted">تنبيه قبل خروج كل طلعة بـ20 دقيقة بالنغمة الموسيقية وبعدها الصوت.</p>
+<div class="rev" id="alarm-next">...</div>
+<button class="big" onclick="enableAlarm()">تفعيل المنبه والإشعارات</button>
+<button class="ghost" onclick="testAlarm()">تجربة صوت التنبيه</button>
+<p class="muted" id="alarm-status"></p><div id="alarm-list"></div></div></div>
 </main>
 
 <div class="modal" id="modal"><div class="sheet">
@@ -423,4 +431,17 @@ function renderLog(){
 }
 $('name').value='👨‍💼 Ahmed Abo Hussein ✍️';localStorage.setItem('mw_name','👨‍💼 Ahmed Abo Hussein ✍️');
 render();renderInventory();renderInvTypes();renderHandover();renderLog();renderDashboard();
+
+const TRIPS=[["00:30","المعادي 9 - المقطم 7"],["01:00","وسط البلد 25 - شبرا 0"],["01:30","مصر الجديدة 4"],["04:30","المعادي 15 - المقطم 4"],["05:00","وسط البلد 19 - شبرا 1"],["05:30","مصر الجديدة 2"],["08:30","المعادي 76 - المقطم 43"],["09:00","وسط البلد 92 - شبرا 13"],["09:30","مصر الجديدة 14"],["12:30","المعادي 24 - المقطم 14"],["13:00","وسط البلد 37 - شبرا 4"],["13:30","مصر الجديدة 6"],["16:00","وسط البلد 71 - شبرا 4"],["16:30","المعادي 55 - المقطم 47"],["17:30","مصر الجديدة 11"],["20:30","المعادي 26 - المقطم 40"],["21:00","وسط البلد 84 - شبرا 3"],["21:30","مصر الجديدة 7"]];
+let fired={},deferred=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e});
+async function installApp(){if(deferred){deferred.prompt();await deferred.userChoice;deferred=null}else alert('من كروم: دوس ⋮ وبعدين تثبيت التطبيق أو إضافة إلى الشاشة الرئيسية')}
+function mins(t){const[a,b]=t.split(':').map(Number);return a*60+b}
+function speakAlarm(text){try{const u=new SpeechSynthesisUtterance(text);u.lang='ar-EG';speechSynthesis.speak(u)}catch(e){}}
+function tone(){try{const c=new(window.AudioContext||window.webkitAudioContext)();const notes=[[523,.4],[587,.4],[659,.4],[784,.8],[659,.4],[784,.4],[880,.8],[784,.4],[659,.4],[587,.4],[523,.9]];let t=c.currentTime;notes.forEach(([f,d])=>{const o=c.createOscillator(),g=c.createGain();o.frequency.value=f;g.gain.setValueAtTime(.9,t);g.gain.exponentialRampToValueAtTime(.01,t+d);o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+d);t+=d})}catch(e){}}
+function fireAlarm(trip){tone();setTimeout(()=>speakAlarm('فاضل عشرين دقيقة على طلعة '+trip[1].replace(/[0-9-]/g,'').trim()),5600);if('Notification' in window&&Notification.permission==='granted')new Notification('جهز الطلعة',{body:trip[1]+' - خروج '+trip[0]})}
+function testAlarm(){fireAlarm(["08:30","المعادي 76 - المقطم 43"])}
+async function enableAlarm(){let p='غير مدعومة';if('Notification' in window)p=await Notification.requestPermission();document.getElementById('alarm-status').textContent='حالة الإشعارات: '+p;testAlarm()}
+function alarmTick(){const now=new Date(),cur=now.getHours()*60+now.getMinutes();let next=null;for(const trip of TRIPS){const key=now.toDateString()+trip[0];if(cur===mins(trip[0])-20&&!fired[key]){fired[key]=1;fireAlarm(trip)}if(mins(trip[0])>cur&&!next)next=trip}if(!next)next=TRIPS[0];const el=document.getElementById('alarm-next');if(el)el.textContent='الطلعة الجاية: '+next[1]+' - خروج '+next[0];const list=document.getElementById('alarm-list');if(list)list.innerHTML=TRIPS.map(t=>'<div class="logitem"><b>'+t[0]+'</b> '+t[1]+'</div>').join('')}
+alarmTick();setInterval(alarmTick,20000);
+if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
 </script></body></html>
