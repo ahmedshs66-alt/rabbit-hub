@@ -21,7 +21,7 @@ input[type=text],textarea{width:100%;padding:13px;border:2px solid #d7e6da;borde
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:13px;margin-bottom:14px}
 .tile{background:#fff;border:none;border-radius:22px;padding:20px 8px;font-family:inherit;font-size:18px;font-weight:800;color:#1d4534;box-shadow:0 5px 18px rgba(0,60,35,.10);cursor:pointer}
 .tile i{display:flex;align-items:center;justify-content:center;width:62px;height:62px;border-radius:50%;color:#fff;font-style:normal;font-size:29px;margin:0 auto 9px}
-.avail-row{display:grid;grid-template-columns:52px 1fr 1fr 58px;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid #edf3ee}
+.avail-row{display:grid;grid-template-columns:52px 1fr 70px;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid #edf3ee}
 .badge{display:inline-flex;align-items:center;justify-content:center;width:46px;height:46px;border-radius:50%;color:#fff;font-weight:900;font-size:20px}
 .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
 .tab{border:none;border-radius:15px;padding:13px 4px;font-family:inherit;font-size:17px;font-weight:800;background:#eef5ef;color:#23483a;cursor:pointer}
@@ -339,7 +339,7 @@ function renderDashboard(){
   const ch=inv&&inv[t]?inv[t].charged||0:0,on=inv&&inv[t]?inv[t].on||0:0;
   const total=exp?exp[t]:ch+on;
   return '<div class="avail-row"><span class="badge" style="background:'+COLORS[t]+'">'+t+'</span>'
-  +'<span>مشحون <b>'+ch+'</b></span><span>ع الشاحن <b>'+on+'</b></span>'
+  +'<span></span>'
   +'<b style="text-align:center;font-size:22px;color:'+COLORS[t]+'">'+total+'</b></div>';
  }).join('')+(inv?'':'<p class="muted">احفظ جرد المتاح الأول عشان الأعداد تظهر هنا.</p>');
 }
