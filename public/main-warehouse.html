@@ -465,7 +465,7 @@ async function loadSharedLog(){
   const key=location.pathname.includes('colleagues')?'mw_log_col':'mw_log';
   const old=JSON.parse(localStorage.getItem(key)||'[]').filter(x=>!isNaN(new Date(x.at)));
   const merged=rows;old.forEach(x=>{if(x.notify&&!merged.find(y=>y.at===x.at))merged.push(x)});
-  localStorage.setItem(key,JSON.stringify(merged.slice(0,100)));renderLog();
+  merged.sort((a,b)=>new Date(b.at)-new Date(a.at));localStorage.setItem(key,JSON.stringify(merged.slice(0,100)));renderLog();
  }catch(e){}
 }
 loadSharedLog();
