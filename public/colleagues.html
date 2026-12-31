@@ -102,7 +102,7 @@ footer{text-align:center;color:#7d9687;font-size:14px;margin-top:8px}
 </div>
 
 </div><div class="screen" id="screen-handover"><button class="back" onclick="show('home')">→ رجوع</button><div class="card" id="handover-card"><h3>تسليم الشفت</h3>
-<label>اسم المستلم</label><input type="text" id="receiver" placeholder="اسم اللي هيستلم الشفت">
+<label>اسم المستلم</label><select id="receiver" style="width:100%;padding:13px;border:2px solid #d7e6da;border-radius:15px;font-size:17px;font-family:inherit;background:#fbfdfb;color:#16342a"><option value="">اختار اسم المستلم</option><option>👨‍💼 Ahmed Abo Hussein ✍️</option><option>Ibrahim Mohamed</option><option>Ahmed Abou El Dahab</option><option>Ahmed Sherif</option><option>Ahmed Ali</option><option>Salem Mohamed</option><option>Omar Sokar</option><option>Mohamed Emad</option><option>Mohamed Hany</option><option>Mohamed Hesham</option><option>Mahmoud Adel</option></select>
 <label>البطاريات كل نوع</label><div class="types" id="hand-batt"></div>
 <label>الأجهزة بالأنواع</label><div class="types" id="hand-dev"></div>
 <div class="err" id="hand-err"></div>
@@ -424,7 +424,7 @@ function prefillHandover(){const exp=expected();if(!exp)return;TYPES.forEach(t=>
 function vals(prefix){const o={};TYPES.forEach(t=>o[t]=parseInt(clean($(prefix+'-'+t).value)||'0',10));return o}
 function handover(){
  const receiver=$('receiver').value.trim();
- if(!receiver){$('hand-err').textContent='اكتب اسم المستلم.';return}
+ if(!receiver){$('hand-err').textContent='اختار اسم المستلم.';return}
  $('hand-err').textContent='';
  const batt=vals('hand-batt'),dev=vals('hand-dev');
  const bt=TYPES.reduce((s,t)=>s+batt[t],0),dt=TYPES.reduce((s,t)=>s+dev[t],0);
