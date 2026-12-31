@@ -1,8 +1,9 @@
 <!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>منبه طلعات البطاريات</title><link rel="manifest" href="/manifest.json"><meta name="theme-color" content="#009646">
+<title>منبه طلعات البطاريات</title><link rel="manifest" href="/trip-alarm.webmanifest"><meta name="theme-color" content="#009646">
 <style>body{font-family:system-ui,Tahoma;margin:0;background:#eef6ee;color:#17301f}header{background:linear-gradient(135deg,#007a3d,#57b93c);color:#fff;text-align:center;padding:24px}main{max-width:560px;margin:14px auto;padding:0 12px}.card{background:#fff;border-radius:20px;padding:18px;margin-bottom:14px;box-shadow:0 4px 18px rgba(0,60,30,.08)}button{width:100%;border:0;border-radius:16px;padding:16px;font-size:19px;font-weight:800;background:#009646;color:#fff;margin:8px 0}.ghost{background:#fff;color:#007a3d;border:2px solid #009646}.row{display:flex;justify-content:space-between;padding:10px 4px;border-bottom:1px solid #e4eee4}.next{background:#fff3d6;border-radius:14px;padding:14px;font-size:19px;font-weight:800;text-align:center}</style></head>
 <body><header><h1>منبه طلعات البطاريات</h1><p>تنبيه قبل خروج كل طلعة بـ20 دقيقة</p></header><main>
 <div class="card"><div class="next" id="next">...</div>
+<button id="installBtn" onclick="installApp()">تثبيت التطبيق</button>
 <button onclick="enable()">تفعيل المنبه والإشعارات</button>
 <button class="ghost" onclick="testAlarm()">تجربة صوت التنبيه</button>
 <p>للتثبيت: افتح اللينك في كروم، دوس ⋮ وبعدين «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»، وبعدين افتحه من الأيقونة وفعل المنبه واسمح بالإشعارات.</p>
@@ -10,7 +11,7 @@
 <div class="card"><h3>طلعات اليوم</h3><div id="list"></div></div></main>
 <script>
 const TRIPS=[["00:30","المعادي 9 - المقطم 7"],["01:00","وسط البلد 25 - شبرا 0"],["01:30","مصر الجديدة 4"],["04:30","المعادي 15 - المقطم 4"],["05:00","وسط البلد 19 - شبرا 1"],["05:30","مصر الجديدة 2"],["08:30","المعادي 76 - المقطم 43"],["09:00","وسط البلد 92 - شبرا 13"],["09:30","مصر الجديدة 14"],["12:30","المعادي 24 - المقطم 14"],["13:00","وسط البلد 37 - شبرا 4"],["13:30","مصر الجديدة 6"],["16:00","وسط البلد 71 - شبرا 4"],["16:30","المعادي 55 - المقطم 47"],["17:30","مصر الجديدة 11"],["20:30","المعادي 26 - المقطم 40"],["21:00","وسط البلد 84 - شبرا 3"],["21:30","مصر الجديدة 7"]];
-let fired={};
+let fired={},deferred=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e});async function installApp(){if(deferred){deferred.prompt();await deferred.userChoice;deferred=null}else{document.getElementById('status').textContent='من كروم: دوس ⋮ وبعدين تثبيت التطبيق أو إضافة إلى الشاشة الرئيسية'}}
 function mins(t){const[a,b]=t.split(':').map(Number);return a*60+b}
 function speak(text){try{const u=new SpeechSynthesisUtterance(text);u.lang='ar-EG';u.rate=.95;speechSynthesis.speak(u)}catch(e){}}
 function beep(){try{const c=new(window.AudioContext||window.webkitAudioContext)();const notes=[[523,.4],[587,.4],[659,.4],[784,.8],[659,.4],[784,.4],[880,.8],[784,.4],[659,.4],[587,.4],[523,.9]];let t=c.currentTime;notes.forEach(([f,d])=>{const o=c.createOscillator(),g=c.createGain();o.frequency.value=f;g.gain.setValueAtTime(.9,t);g.gain.exponentialRampToValueAtTime(.01,t+d);o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+d);t+=d})}catch(e){}}
