@@ -455,7 +455,7 @@ function renderLog(){
  }).join(''):'<p class="muted">لسة مفيش عمليات.</p>';
 }
 $('name').value='👨‍💼 Ahmed Abo Hussein ✍️';localStorage.setItem('mw_name','👨‍💼 Ahmed Abo Hussein ✍️');
-if(!localStorage.getItem('mw_preset_20261231')){localStorage.setItem('mw_inv2',JSON.stringify({at:new Date().toISOString(),S:{charged:2,on:0},C:{charged:1,on:0},N:{charged:147,on:0},Y:{charged:20,on:0}}));localStorage.setItem('mw_preset_20261231','1')}
+if(!localStorage.getItem('mw_preset_off')){localStorage.setItem('mw_inv2',JSON.stringify({at:new Date().toISOString(),S:{charged:2,on:0},C:{charged:1,on:0},N:{charged:147,on:0},Y:{charged:20,on:0}}));localStorage.setItem('mw_preset_off','1')}
 
 async function loadSharedLog(){
  try{
@@ -469,6 +469,16 @@ async function loadSharedLog(){
  }catch(e){}
 }
 loadSharedLog();
+async function loadMainBalance(){
+ try{
+  const r=await fetch('https://docs.google.com/spreadsheets/d/1PLNhLqtjpNXgOe1Ahdg1hbWoQ6YAubfJY3-Z33bIE5Q/export?format=csv&gid=1497084483');
+  const csv=await r.text();const row=csv.split('\n').find(l=>l.startsWith('المخزن الرئيسي,')&&l.split(',')[5]);
+  if(!row)return;const c=row.split(',');
+  const inv={at:new Date().toISOString(),S:{charged:+c[1]||0,on:0},C:{charged:+c[2]||0,on:0},N:{charged:+c[3]||0,on:0},Y:{charged:+c[4]||0,on:0}};
+  localStorage.setItem('mw_inv2',JSON.stringify(inv));renderDashboard();
+ }catch(e){}
+}
+loadMainBalance();
 render();renderInventory();renderInvTypes();renderHandover();renderLog();renderDashboard();
 
 const TRIPS=[["00:30","المعادي 9 - المقطم 7"],["01:00","وسط البلد 25 - شبرا 0"],["01:30","مصر الجديدة 4"],["04:30","المعادي 15 - المقطم 4"],["05:00","وسط البلد 19 - شبرا 1"],["05:30","مصر الجديدة 2"],["08:30","المعادي 76 - المقطم 43"],["09:00","وسط البلد 92 - شبرا 13"],["09:30","مصر الجديدة 14"],["12:30","المعادي 24 - المقطم 14"],["13:00","وسط البلد 37 - شبرا 4"],["13:30","مصر الجديدة 6"],["16:00","وسط البلد 71 - شبرا 4"],["16:30","المعادي 55 - المقطم 47"],["17:30","مصر الجديدة 11"],["20:30","المعادي 26 - المقطم 40"],["21:00","وسط البلد 84 - شبرا 3"],["21:30","مصر الجديدة 7"]];
