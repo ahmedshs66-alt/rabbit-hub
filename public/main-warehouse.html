@@ -49,7 +49,7 @@ footer{text-align:center;color:#7d9687;font-size:14px;margin-top:8px}
 </style></head><body><main>
 <div class="head"><button class="menu" onclick="show('log')">☰</button>
 <h1>Rabbit Hub</h1><p>المخزن الرئيسي — النسخة الرسمية، الإرسال يصل لشيت المدير</p>
-<p class="hello">أهلاً بيك Ahmed Abou Hussein</p><p id="shift-line"></p></div>
+<p class="hello">أهلاً بيك Ahmed Abou Hussein</p></div>
 
 <div class="screen on" id="screen-home"><div class="card"><label for="name">👨‍💼 اسم المسؤول</label>
 <input type="text" id="name" placeholder="اكتب اسمك" autocomplete="name"></div>
@@ -369,7 +369,6 @@ function expected(){
 }
 function renderDashboard(){
  const hr=new Date().getHours();
- $('shift-line').textContent=(hr>=8&&hr<17?'الشفت الصباحي نشط':hr>=16||hr<1?'الشفت المسائي نشط':'الشفت الليلي نشط');
  const exp=expected();
  $('kpi-total').textContent=exp?TYPES.reduce((s,t)=>s+exp[t],0):0;
  const log=JSON.parse(localStorage.getItem('mw_log')||'[]');
