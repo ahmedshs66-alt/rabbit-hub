@@ -264,7 +264,7 @@ function review(){
  $('modal').classList.add('open');
 }
 function closeModal(){$('modal').classList.remove('open')}
-let sending=false;
+let sending=false;document.addEventListener('click',e=>{if(e.target.id==='modal-send')confirmSend()});
 async function confirmSend(){
  if(sending)return;sending=true;
  const btn=$('modal-send');btn.disabled=true;btn.textContent='بيتبعت...';
