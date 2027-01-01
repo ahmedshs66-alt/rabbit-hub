@@ -70,6 +70,7 @@ footer{text-align:center;color:#7d9687;font-size:14px;margin-top:8px}
 <button class="tile" onclick="show('handover')"><i style="background:#008cc1">⇄</i>تسليم الشفت</button>
 <button class="tile" onclick="show('log')"><i style="background:#25be64">✉</i>تبليغ واتساب</button>
 <button class="tile" onclick="show('log')"><i style="background:#5a6978">☰</i>سجل الشفت</button>
+<button class="tile" onclick="show('transit');loadTransit()"><i style="background:#f08c00">⇄</i>في الطريق</button>
 <button class="tile" onclick="show('trips')"><i style="background:#008cc1">▦</i>جدول الطلعات</button>
 <button class="tile" onclick="show('alarm')"><i style="background:#e91e63">♪</i>منبه الطلعات</button>
 <button class="tile" onclick="show('sheet')"><i style="background:#0f9d58">▦</i>شيت المدير</button>
@@ -124,6 +125,7 @@ footer{text-align:center;color:#7d9687;font-size:14px;margin-top:8px}
 <iframe src="https://docs.google.com/spreadsheets/d/1PLNhLqtjpNXgOe1Ahdg1hbWoQ6YAubfJY3-Z33bIE5Q/htmlview?gid=1497084483" style="width:100%;height:70vh;border:2px solid #d7e6da;border-radius:16px"></iframe>
 <button class="ghost" onclick="window.open('https://docs.google.com/spreadsheets/d/1PLNhLqtjpNXgOe1Ahdg1hbWoQ6YAubfJY3-Z33bIE5Q/htmlview?gid=1497084483','_blank')">فتح الشيت في صفحة لوحده</button>
 </div></div>
+<div class="screen" id="screen-transit"><button class="back" onclick="show('home')">→ رجوع</button><div class="card"><h3>جاي لي في الطريق</h3><div id="transit-in">جاري التحميل…</div></div><div class="card"><h3>طالع من عندي</h3><div id="transit-out">جاري التحميل…</div></div></div>
 <div class="screen" id="screen-trips"><button class="back" onclick="show('home')">→ رجوع</button><div class="card"><h3>جدول الطلعات</h3><img src="/trip-plan.png" style="width:100%;border-radius:16px"></div></div>
 </main>
 
@@ -492,5 +494,8 @@ function testAlarm(){fireAlarm(["08:30","المعادي 76 - المقطم 36"])}
 async function enableAlarm(){let p='غير مدعومة';if('Notification' in window)p=await Notification.requestPermission();document.getElementById('alarm-status').textContent='حالة الإشعارات: '+p;testAlarm()}
 function alarmTick(){const now=new Date(),cur=now.getHours()*60+now.getMinutes();let next=null;for(const trip of TRIPS){const key=now.toDateString()+trip[0];if(cur===mins(trip[0])-20&&!fired[key]){fired[key]=1;fireAlarm(trip)}if(mins(trip[0])>cur&&!next)next=trip}if(!next)next=TRIPS[0];const el=document.getElementById('alarm-next');if(el)el.textContent='الطلعة الجاية: '+next[1]+' - خروج '+next[0];const list=document.getElementById('alarm-list');if(list)list.innerHTML=TRIPS.map(t=>'<div class="logitem"><b>'+t[0]+'</b> '+t[1]+'</div>').join('')}
 alarmTick();setInterval(alarmTick,20000);
+
+async function loadTransit(){try{const r=await fetch('https://docs.google.com/spreadsheets/d/1PLNhLqtjpNXgOe1Ahdg1hbWoQ6YAubfJY3-Z33bIE5Q/export?format=csv&gid=1497084483');const rows=(await r.text()).split('\n').map(l=>l.split(','));const pick=k=>rows.filter(c=>c[0]&&c[0].includes(k)&&(+c[5]||0)>0).map(c=>'<div class="logitem"><b>'+c[0]+'</b><br>'+c[5]+' بطارية</div>').join('')||'<p class="muted">مفيش حاجة في الطريق دلوقتي.</p>';document.getElementById('transit-in').innerHTML=pick('راجع من');document.getElementById('transit-out').innerHTML=pick('رايح إلى')}catch(e){document.getElementById('transit-in').textContent='مش قادر أقرأ الشيت دلوقتي.'}}
+setInterval(loadTransit,60000);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
 </script></body></html>
