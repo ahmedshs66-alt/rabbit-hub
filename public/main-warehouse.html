@@ -283,7 +283,7 @@ async function confirmSend(){
  btn.textContent='✓ اتبعتت لشيت المدير';
  $('modal-wa').style.display='block';
  $('modal-back').textContent='إغلاق';
- renderDashboard();renderLog();
+ kinds().forEach(k=>blocks[k].forEach(b=>{b.counts={S:0,C:0,N:0,Y:0};b.devices={S:0,C:0,N:0,Y:0}}));renderDashboard();renderLog();
  sending=false;checkDriverCustody();
 }
 
@@ -298,7 +298,9 @@ async function checkDriverCustody(){
    if(!row)continue;
    const cells=row.split(',');const total=parseInt(cells[5]||'0',10);
    const recv=TYPES.reduce((sum,t)=>sum+parseInt(b.counts[t]||'0',10),0);
-   if(total<recv)alert('تنبيه: عهدة السواق الراجع من '+b.place+' في الشيت '+total+' بس، وانت استلمت '+recv+'. شكلهم ما سجلوش اللي بعتوه على الفورمة، بلغهم في جروب الواتساب يسجلوه.');
+   if(total<recv&&!confirm('تحذير: الشيت بيقول عهدة السواق الراجع من '+b.place+' '+total+' بس، وانت استلمت '+recv+'.
+
+دوس OK للمتابعة، أو Cancel للتعديل.'))return;
   }catch(e){}
  }
 }
