@@ -281,8 +281,6 @@ async function confirmSend(){
  kinds().forEach(k=>blocks[k].forEach(b=>{b.counts={S:0,C:0,N:0,Y:0};b.devices={S:0,C:0,N:0,Y:0}}));renderDashboard();renderLog();
  sending=false;checkDriverCustody();}
 window.confirmSend=confirmSend;
-}
-
 async function checkDriverCustody(){
  if(!blocks.receipt)return;
  for(const b of blocks.receipt){
