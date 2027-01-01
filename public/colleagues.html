@@ -279,7 +279,8 @@ async function confirmSend(){
  $('modal-wa').innerHTML=lastNotifies.map((n,i)=>'<button class="big wa" onclick="notifyWhatsApp('+i+')">تبليغ واتساب — '+n.place+'</button>').join('');
  $('modal-back').textContent='إغلاق';
  kinds().forEach(k=>blocks[k].forEach(b=>{b.counts={S:0,C:0,N:0,Y:0};b.devices={S:0,C:0,N:0,Y:0}}));renderDashboard();renderLog();
- sending=false;checkDriverCustody();}window.confirmSend=confirmSend;
+ sending=false;checkDriverCustody();}
+window.confirmSend=confirmSend;
 }
 
 async function checkDriverCustody(){
