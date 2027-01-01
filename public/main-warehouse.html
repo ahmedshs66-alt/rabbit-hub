@@ -270,7 +270,7 @@ function review(){
  $('modal').classList.add('open');
 }
 function closeModal(){$('modal').classList.remove('open')}
-let sending=false;window.confirmSend=confirmSend;
+let sending=false;
 async function confirmSend(){
  if(sending)return;sending=true;
  const btn=$('modal-send');btn.disabled=true;btn.textContent='بيتبعت...';
@@ -285,7 +285,7 @@ async function confirmSend(){
  $('modal-wa').innerHTML=lastNotifies.map((n,i)=>'<button class="big wa" onclick="notifyWhatsApp('+i+')">تبليغ واتساب — '+n.place+'</button>').join('');
  $('modal-back').textContent='إغلاق';
  kinds().forEach(k=>blocks[k].forEach(b=>{b.counts={S:0,C:0,N:0,Y:0};b.devices={S:0,C:0,N:0,Y:0}}));renderDashboard();renderLog();
- sending=false;checkDriverCustody();
+ sending=false;checkDriverCustody();}window.confirmSend=confirmSend;
 }
 
 async function checkDriverCustody(){
