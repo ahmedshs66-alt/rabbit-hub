@@ -134,7 +134,7 @@ footer{text-align:center;color:#7d9687;font-size:14px;margin-top:8px}
 <div class="rev" id="modal-body"></div>
 <p class="muted">بعد الإرسال التعديل من هنا مش هيسمع في شيت المدير، فراجع الأعداد كويس.</p>
 <button class="big" id="modal-send" onclick="confirmSend()">تأكيد وإرسال</button>
-<button class="big wa" id="modal-wa" style="display:none" onclick="notifyWhatsApp()">تبليغ واتساب لجروب المخزن</button>
+<div id="modal-wa"></div>
 <button class="ghost" id="modal-back" onclick="closeModal()">رجوع للتعديل</button>
 </div></div>
 
@@ -249,6 +249,7 @@ function buildParams(){
  return p;
 }
 
+function notifyList(){saveCounts();const out=[];for(const kind of kinds())for(const b of blocks[kind]){if(!b.place)continue;const parts=TYPES.filter(t=>parseInt(b.counts[t]||'0',10)>0).map(t=>b.counts[t]+' بطارية '+t);const dev=TYPES.filter(t=>parseInt(b.devices[t]||'0',10)>0).map(t=>b.devices[t]+' '+t);out.push({place:b.place,text:(kind==='receipt'?'🟢 تم استلام':'🟣 تم تسليم')+'\n'+parts.join('\n')+(dev.length?'\nأجهزة: '+dev.join('، '):'')})}return out}
 function notifyText(){
  saveCounts();const lines=[];
  for(const kind of kinds())for(const b of blocks[kind]){
@@ -265,7 +266,7 @@ function review(){
  $('modal-title').textContent='راجع قبل الإرسال';
  $('modal-body').innerHTML=summary();
  $('modal-send').style.display='block';$('modal-send').disabled=false;$('modal-send').textContent='تأكيد وإرسال';
- $('modal-wa').style.display='none';$('modal-back').textContent='رجوع للتعديل';
+ $('modal-wa').innerHTML='';$('modal-back').textContent='رجوع للتعديل';
  $('modal').classList.add('open');
 }
 function closeModal(){$('modal').classList.remove('open')}
@@ -273,7 +274,7 @@ let sending=false;
 async function confirmSend(){
  if(sending)return;sending=true;
  const btn=$('modal-send');btn.disabled=true;btn.textContent='بيتبعت...';
- lastNotify=notifyText();lastPlace=(kinds().flatMap(k=>blocks[k]).find(b=>b.place)||{}).place||'';
+ lastNotifies=notifyList();lastNotify=notifyText();lastPlace=(kinds().flatMap(k=>blocks[k]).find(b=>b.place)||{}).place||'';
  try{
   await fetch('https://docs.google.com/forms/d/e/1FAIpQLScjNvMfm9XFWsiulBPobPcGjmRVp5GDc2pCqD-nQHImOIM76A/formResponse',{method:'POST',mode:'no-cors',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:buildParams().toString()});
  }catch(e){btn.disabled=false;btn.textContent='تأكيد وإرسال';sending=false;$('err').textContent='الإرسال ما تمش، اتأكد من النت وحاول تاني.';closeModal();return}
@@ -281,7 +282,7 @@ async function confirmSend(){
  log.unshift({at:new Date().toISOString(),html:summary(),mode:mode,blocks:JSON.parse(JSON.stringify(blocks)),notify:lastNotify});
  localStorage.setItem('mw_log',JSON.stringify(log.slice(0,100)));
  btn.textContent='✓ اتبعتت لشيت المدير';
- $('modal-wa').style.display='block';
+ $('modal-wa').innerHTML=lastNotifies.map((n,i)=>'<button class="big wa" onclick="notifyWhatsApp('+i+')">تبليغ واتساب — '+n.place+'</button>').join('');
  $('modal-back').textContent='إغلاق';
  kinds().forEach(k=>blocks[k].forEach(b=>{b.counts={S:0,C:0,N:0,Y:0};b.devices={S:0,C:0,N:0,Y:0}}));renderDashboard();renderLog();
  sending=false;checkDriverCustody();
@@ -322,7 +323,7 @@ async function openGroup(text,place){
  if(link){window.location.href=link}
  else shareText(text);
 }
-function notifyWhatsApp(){openGroup(lastNotify,lastPlace)}
+let lastNotifies=[];function notifyWhatsApp(i){const n=lastNotifies[i]||{text:lastNotify,place:lastPlace};openGroup(n.text,n.place)}
 /* inventory: charged / on charger */
 const INV_TYPES=['N','Y','C','S'];
 
