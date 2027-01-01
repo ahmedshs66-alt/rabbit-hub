@@ -293,9 +293,7 @@ async function checkDriverCustody(){
    if(!row)continue;
    const cells=row.split(',');const total=parseInt(cells[5]||'0',10);
    const recv=TYPES.reduce((sum,t)=>sum+parseInt(b.counts[t]||'0',10),0);
-   if(total<recv&&!confirm('تحذير: الشيت بيقول عهدة السواق الراجع من '+b.place+' '+total+' بس، وانت استلمت '+recv+'.
-
-دوس OK للمتابعة، أو Cancel للتعديل.'))return;
+   if(total<recv&&!confirm('تحذير: الشيت بيقول '+total+' بس، وانت استلمت '+recv+'. دوس OK للمتابعة أو Cancel للتعديل.'))return;
   }catch(e){}
  }
 }
