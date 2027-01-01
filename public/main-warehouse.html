@@ -183,7 +183,7 @@ function fullNotes(){
  const dev=deviceParts();
  const parts=TYPES.filter(t=>parseInt(dev[t]||'0',10)>0).map(t=>'\u2066'+dev[t]+' '+t+'\u2069');
  const notes=$('notes').value.trim();
- const devLine=parts.length?'أجهزة '+(mode==='delivery'?'تسليم':'استلام')+': '+parts.join('، '):'';
+ const devLine=parts.length?'أجهزة '+(mode==='delivery'?'تسليم':'استلام')+': '+parts.join(' + '):'';
  return [devLine,notes].filter(Boolean).join('\n');
 }
 function summary(){
@@ -192,7 +192,7 @@ function summary(){
  for(const kind of kinds())for(const b of blocks[kind]){
   if(!b.place)continue;
   const parts=TYPES.filter(t=>parseInt(b.counts[t]||'0',10)>0).map(t=>b.counts[t]+' '+t);
-  lines.push((kind==='receipt'?'استلام من ':'تسليم إلى ')+esc(b.place)+': '+parts.join('، '));
+  lines.push((kind==='receipt'?'استلام من ':'تسليم إلى ')+esc(b.place)+': '+parts.join(' + '));
  }
  const n=fullNotes();if(n)lines.push('<b>ملاحظات:</b> '+esc(n).replace(/\n/g,'<br>'));
  return lines.join('<br>');
@@ -249,7 +249,7 @@ function buildParams(){
  return p;
 }
 
-function notifyList(){saveCounts();const out=[];for(const kind of kinds())for(const b of blocks[kind]){if(!b.place)continue;const parts=TYPES.filter(t=>parseInt(b.counts[t]||'0',10)>0).map(t=>b.counts[t]+' بطارية '+t);const dev=TYPES.filter(t=>parseInt(b.devices[t]||'0',10)>0).map(t=>b.devices[t]+' '+t);out.push({place:b.place,text:(kind==='receipt'?'🟢 تم استلام':'🟣 تم تسليم')+'\n'+parts.join('\n')+(dev.length?'\nأجهزة: '+dev.join('، '):'')})}return out}
+function notifyList(){saveCounts();const out=[];for(const kind of kinds())for(const b of blocks[kind]){if(!b.place)continue;const parts=TYPES.filter(t=>parseInt(b.counts[t]||'0',10)>0).map(t=>b.counts[t]+' بطارية '+t);const dev=TYPES.filter(t=>parseInt(b.devices[t]||'0',10)>0).map(t=>b.devices[t]+' '+t);out.push({place:b.place,text:(kind==='receipt'?'🟢 تم استلام':'🟣 تم تسليم')+'\n'+parts.join('\n')+(dev.length?'\nأجهزة: '+dev.join(' + '):'')})}return out}
 function notifyText(){
  saveCounts();const lines=[];
  for(const kind of kinds())for(const b of blocks[kind]){
@@ -440,8 +440,8 @@ function handover(){
  const batt=vals('hand-batt'),dev=vals('hand-dev');
  const bt=TYPES.reduce((s,t)=>s+batt[t],0),dt=TYPES.reduce((s,t)=>s+dev[t],0);
  const text='تسليم شفت\nالمسلِّم: '+$('name').value.trim()+'\nالمستلم: '+receiver
-  +'\nالبطاريات: '+TYPES.filter(t=>batt[t]).map(t=>batt[t]+' '+t).join('، ')+' (الإجمالي '+bt+')'
-  +'\nالأجهزة: '+TYPES.filter(t=>dev[t]).map(t=>dev[t]+' '+t).join('، ')+' (الإجمالي '+dt+')';
+  +'\nالبطاريات: '+TYPES.filter(t=>batt[t]).map(t=>batt[t]+' '+t).join(' + ')+' (الإجمالي '+bt+')'
+  +'\nالأجهزة: '+TYPES.filter(t=>dev[t]).map(t=>dev[t]+' '+t).join(' + ')+' (الإجمالي '+dt+')';
  window._handText=text;
  $('hand-out').innerHTML='<div class="rev">'+esc(text).replace(/\n/g,'<br>')+'</div>'
   +'<button class="big wa" onclick="shareText(window._handText)">تبليغ واتساب</button>';
@@ -498,7 +498,7 @@ async function enableAlarm(){let p='غير مدعومة';if('Notification' in wi
 function alarmTick(){const now=new Date(),cur=now.getHours()*60+now.getMinutes();let next=null;for(const trip of TRIPS){const key=now.toDateString()+trip[0];if(cur===mins(trip[0])-20&&!fired[key]){fired[key]=1;fireAlarm(trip)}if(mins(trip[0])>cur&&!next)next=trip}if(!next)next=TRIPS[0];const el=document.getElementById('alarm-next');if(el)el.textContent='الطلعة الجاية: '+next[1]+' - خروج '+next[0];const list=document.getElementById('alarm-list');if(list)list.innerHTML=TRIPS.map(t=>'<div class="logitem"><b>'+t[0]+'</b> '+t[1]+'</div>').join('')}
 alarmTick();setInterval(alarmTick,20000);
 
-async function loadTransit(){try{const [r1,r2]=await Promise.all([fetch('https://docs.google.com/spreadsheets/d/1PLNhLqtjpNXgOe1Ahdg1hbWoQ6YAubfJY3-Z33bIE5Q/export?format=csv&gid=1497084483'),fetch('https://docs.google.com/spreadsheets/d/1PLNhLqtjpNXgOe1Ahdg1hbWoQ6YAubfJY3-Z33bIE5Q/gviz/tq?tqx=out:csv')]);const rows=(await r1.text()).split('\n').map(l=>l.split(','));const log=(await r2.text()).split('\n');const now=Date.now();const pick=(k,dir)=>rows.filter(c=>c[0]&&c[0].includes(k)&&(+c[5]||0)>0).map(c=>{const place=c[0].replace(/.*(?:إلى|من) /,'');let when=null;for(let i=log.length-1;i>0;i--){const cells=log[i].split('","').map(x=>x.replace(/^"|"$/g,''));if(cells[14]===dir&&cells.some(v=>v===place)){const m=log[i].match(/(\d+)\/(\d+)\/(\d+) (\d+):(\d+):(\d+)/);if(m){when=new Date(+m[3],+m[2]-1,+m[1],+m[4],+m[5],+m[6]);break}}}const mins=when?Math.max(0,Math.floor((now-when)/60000)):0;const t=when?when.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):'—';const types=['S','C','N','Y'].map((x,i)=>(+c[i+1]||0)>0?'<span dir="ltr">'+c[i+1]+' '+x+'</span>':'').filter(Boolean).join('، ');return '<div class="logitem"><b>'+c[0]+'</b><br>'+c[5]+' بطارية'+(types?' — '+types:'')+'<br>اتسجلت على الفورم: '+t+'<br>بقالها في الطريق: '+mins+' دقيقة</div>'}).join('')||'<p class="muted">مفيش حاجة في الطريق دلوقتي.</p>';document.getElementById('transit-in').innerHTML=pick('راجع من','استلام');document.getElementById('transit-out').innerHTML=pick('رايح إلى','تسليم')}catch(e){document.getElementById('transit-in').textContent='مش قادر أقرأ الشيت دلوقتي.'}}
+async function loadTransit(){try{const [r1,r2]=await Promise.all([fetch('https://docs.google.com/spreadsheets/d/1PLNhLqtjpNXgOe1Ahdg1hbWoQ6YAubfJY3-Z33bIE5Q/export?format=csv&gid=1497084483'),fetch('https://docs.google.com/spreadsheets/d/1PLNhLqtjpNXgOe1Ahdg1hbWoQ6YAubfJY3-Z33bIE5Q/gviz/tq?tqx=out:csv')]);const rows=(await r1.text()).split('\n').map(l=>l.split(','));const log=(await r2.text()).split('\n');const now=Date.now();const pick=(k,dir)=>rows.filter(c=>c[0]&&c[0].includes(k)&&(+c[5]||0)>0).map(c=>{const place=c[0].replace(/.*(?:إلى|من) /,'');let when=null;for(let i=log.length-1;i>0;i--){const cells=log[i].split('","').map(x=>x.replace(/^"|"$/g,''));if(cells[14]===dir&&cells.some(v=>v===place)){const m=log[i].match(/(\d+)\/(\d+)\/(\d+) (\d+):(\d+):(\d+)/);if(m){when=new Date(+m[3],+m[2]-1,+m[1],+m[4],+m[5],+m[6]);break}}}const mins=when?Math.max(0,Math.floor((now-when)/60000)):0;const t=when?when.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):'—';const types=['S','C','N','Y'].map((x,i)=>(+c[i+1]||0)>0?'<span dir="ltr">'+c[i+1]+' '+x+'</span>':'').filter(Boolean).join(' + ');return '<div class="logitem"><b>'+c[0]+'</b><br>'+c[5]+' بطارية'+(types?' — '+types:'')+'<br>اتسجلت على الفورم: '+t+'<br>بقالها في الطريق: '+mins+' دقيقة</div>'}).join('')||'<p class="muted">مفيش حاجة في الطريق دلوقتي.</p>';document.getElementById('transit-in').innerHTML=pick('راجع من','استلام');document.getElementById('transit-out').innerHTML=pick('رايح إلى','تسليم')}catch(e){document.getElementById('transit-in').textContent='مش قادر أقرأ الشيت دلوقتي.'}}
 setInterval(loadTransit,60000);
 
 
