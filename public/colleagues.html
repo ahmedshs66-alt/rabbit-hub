@@ -500,4 +500,4 @@ setInterval(loadTransit,60000);
 
 
 if('serviceWorker' in navigator)navigator.serviceWorker.getRegistrations().then(rs=>rs.forEach(r=>r.unregister())).catch(()=>{});
-</script><script>loadChargeTotals('charge-totals');setInterval(()=>loadChargeTotals('charge-totals'),60000);</script></body></html>
+</script><script>loadChargeTotals('charge-totals');setInterval(()=>{loadChargeTotals('charge-totals');if(document.getElementById('screen-charge').classList.contains('on'))loadCharge('charge-box')},60000);</script></body></html>
