@@ -145,13 +145,13 @@ const RECEIPT=['المقطم','وسط البلد','مصر الجديدة','ال�
 const DELIVERY=['المقطم','وسط البلد','مصر الجديدة','المعادي','الرحاب','المنصورة','حلوان','الاسكندرية','الصيانة','الأجهزة'];
 let mode='receipt';
 let blocks={receipt:[{place:'',counts:{}}],delivery:[{place:'',counts:{}}]};
-let lastNotify='';
+let lastNotify='';let deviceState={};
 const $=id=>document.getElementById(id);
 const clean=v=>String(v||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^0-9]/g,'');
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function show(s){document.querySelectorAll('.screen').forEach(el=>el.classList.remove('on'));$('screen-'+s).classList.add('on');window.scrollTo(0,0);renderDashboard()}
 function go(id){show(id.replace('-card',''))}
-function goMove(m){blocks={receipt:[{place:'',counts:{}}],delivery:[{place:'',counts:{}}]};const n=$('notes');if(n)n.value='';setMode(m);show('movement')}
+function goMove(m){blocks={receipt:[{place:'',counts:{}}],delivery:[{place:'',counts:{}}]};deviceState={};const n=$('notes');if(n)n.value='';setMode(m);show('movement')}
 function setMode(m){mode=m;render()}
 function kinds(){return mode==='both'?['receipt','delivery']:[mode]}
 function typeBoxes(prefix,vals,oninput){
@@ -171,14 +171,15 @@ function render(){
   });
  }
  $('blocks').innerHTML=h;
- $('devices').innerHTML=typeBoxes('dev',null);
+ $('devices').innerHTML=typeBoxes('dev',deviceState,'saveDevices()');
 }
 function pick(kind,i,p){saveCounts();blocks[kind][i].place=p;render()}
 function saveCounts(){
  for(const kind of kinds())blocks[kind].forEach((b,i)=>{TYPES.forEach(t=>{const el=$(kind+i+'-'+t);if(el)b.counts[t]=clean(el.value)})});
 }
 function addBlock(){saveCounts();blocks[mode].push({place:'',counts:{}});render()}
-function deviceParts(){const o={};TYPES.forEach(t=>o[t]=clean($('dev-'+t).value));return o}
+function saveDevices(){TYPES.forEach(t=>{const el=$('dev-'+t);if(el)deviceState[t]=clean(el.value)})}
+function deviceParts(){saveDevices();const o={};TYPES.forEach(t=>o[t]=deviceState[t]||'');return o}
 function fullNotes(){
  const dev=deviceParts();
  const parts=TYPES.filter(t=>parseInt(dev[t]||'0',10)>0).map(t=>'\u2066'+dev[t]+' '+t+'\u2069');
