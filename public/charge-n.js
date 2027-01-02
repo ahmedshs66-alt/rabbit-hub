@@ -1,10 +1,11 @@
 (function(){
 const SHEET='https://docs.google.com/spreadsheets/d/1PLNhLqtjpNXgOe1Ahdg1hbWoQ6YAubfJY3-Z33bIE5Q/gviz/tq?tqx=out:csv';
+const BALANCE='https://docs.google.com/spreadsheets/d/1PLNhLqtjpNXgOe1Ahdg1hbWoQ6YAubfJY3-Z33bIE5Q/gviz/tq?tqx=out:csv&gid=1497084483';
 const POINTS=[[0,15],[60,42],[120,68],[180,90],[210,95],[240,100]];
 function parseCSV(t){const out=[];let row=[],cell='',q=false;for(let i=0;i<t.length;i++){const ch=t[i];if(q){if(ch==='"'){if(t[i+1]==='"'){cell+='"';i++}else q=false}else cell+=ch}else if(ch==='"')q=true;else if(ch===','){row.push(cell);cell=''}else if(ch==='\n'){row.push(cell);out.push(row);row=[];cell=''}else if(ch!=='\r')cell+=ch}if(cell||row.length){row.push(cell);out.push(row)}return out}
 function parseDate(s){let m=String(s||'').match(/(\d+)\/(\d+)\/(\d+) (\d+):(\d+)(?::(\d+))?/);if(m)return new Date(+m[3],+m[2]-1,+m[1],+m[4],+m[5],+(m[6]||0));m=String(s||'').match(/(\d+)-(\d+)-(\d+) (\d+):(\d+)(?::(\d+))?/);return m?new Date(+m[1],+m[2]-1,+m[3],+m[4],+m[5],+(m[6]||0)):null}
 function percent(mins){if(mins<=0)return POINTS[0][1];for(let i=1;i<POINTS.length;i++){const[a,pa]=POINTS[i-1],[b,pb]=POINTS[i];if(mins<=b)return Math.round(pa+(pb-pa)*(mins-a)/(b-a))}return 100}
-function compute(rows,now){
+function compute(rows,now,balanceN){
  const head=rows[0]||[];const events=[];
  for(let r=1;r<rows.length;r++){
   const at=parseDate(rows[r][0]);if(!at||at>now)continue;
@@ -38,22 +39,25 @@ function compute(rows,now){
   .map(b=>{const mins=Math.max(0,(now-b.start)/60000);return{...b,percent:percent(mins),ready90:new Date(b.start.getTime()+180*60000),full:new Date(b.start.getTime()+210*60000),remove:new Date(b.start.getTime()+240*60000)}})
   .sort((a,b)=>a.start-b.start);
  const sum=f=>active.filter(f).reduce((s,b)=>s+b.remaining,0);
- return{batches:active,total:sum(()=>true),full:sum(b=>b.percent>=100),urgent:sum(b=>b.percent>=90&&b.percent<100),charging:sum(b=>b.percent<90)};
+ const total=sum(()=>true),urgent=sum(b=>b.percent>=90&&b.percent<100),charging=sum(b=>b.percent<90);
+ const olderFull=Number.isFinite(balanceN)?Math.max(0,balanceN-total):0;
+ return{batches:active,total,warehouseTotal:Number.isFinite(balanceN)?balanceN:total,olderFull,full:sum(b=>b.percent>=100)+olderFull,urgent,charging};
 }
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function time(d){return d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}
+async function fetchBalanceN(){try{const r=await fetch(BALANCE+'&t='+Date.now());if(!r.ok)return NaN;const rows=parseCSV(await r.text());const row=rows.find(x=>x[0]==='المخزن الرئيسي'&&x[3]!=='');return row?parseInt(row[3],10):NaN}catch(e){return NaN}}
 async function loadCharge(id){
  const el=document.getElementById(id);if(!el)return;
  el.innerHTML='<p class="muted">جاري قراءة حركات الشيت…</p>';
  try{
-  const r=await fetch(SHEET+'&t='+Date.now());if(!r.ok)throw new Error('sheet');
-  const data=compute(parseCSV(await r.text()),new Date());
+  const [r,balanceN]=await Promise.all([fetch(SHEET+'&t='+Date.now()),fetchBalanceN()]);if(!r.ok)throw new Error('sheet');
+  const data=compute(parseCSV(await r.text()),new Date(),balanceN);
   const box=(n,label,bg,fg)=>'<div style="background:'+bg+';color:'+fg+';border-radius:16px;padding:14px 4px;text-align:center"><div style="font-size:30px;font-weight:900">'+n+'</div><div style="font-weight:800;font-size:14px">'+label+'</div></div>';
   let h='<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px;margin-bottom:10px">'
-   +box(data.total,'توتال المخزن N','#e0f2fe','#075985')+box(data.full+data.urgent,'مشحون N','#dcfce7','#14532d')+box(data.total,'على الشاحن N','#dbeafe','#1e3a8a')+'</div>'
+   +box(data.warehouseTotal,'توتال المخزن N','#e0f2fe','#075985')+box(data.full+data.urgent,'مشحون N','#dcfce7','#14532d')+box(data.total,'على الشاحن N','#dbeafe','#1e3a8a')+'</div>'
    +'<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px;margin-bottom:12px">'
    +box(data.full,'جاهز كامل','#dcfce7','#14532d')+box(data.urgent,'جاهز مستعجل','#fef3c7','#78350f')+box(data.charging,'لسه بيشحن','#dbeafe','#1e3a8a')+'</div>'
-   +'<p style="font-weight:900;font-size:18px;margin:8px 0">توتال المخزن من دفعات الشحن: '+data.total+' بطارية N</p>'
+   + '<p style="font-weight:900;font-size:18px;margin:8px 0">توتال المخزن N: '+data.warehouseTotal+' | على الشاحن: '+data.total+' | مشحون جاهز: '+(data.full+data.urgent)+'</p>'
    +'<p class="muted" style="margin-top:0">العداد يبدأ بعد 10 دقائق من تسجيل الاستلام. البطاريات الراجعة غالبًا 15% إلى 20%. النسبة تقديرية: ساعة 42%، ساعتين 68%، 3 ساعات 90%، 3 ساعات ونص 95%، 4 ساعات 100%. الدفعة تخرج من عداد الشاحن بعد 4 ساعات من بدء الشحن.</p>';
   if(!data.batches.length)h+='<p class="muted">مفيش دفعات N على الشاحن في آخر 4 ساعات حسب الشيت.</p>';
   h+=data.batches.map(b=>{
@@ -72,8 +76,8 @@ async function loadCharge(id){
 async function loadChargeTotals(id){
  const el=document.getElementById(id);if(!el)return;
  try{
-  const r=await fetch(SHEET+'&t='+Date.now());if(!r.ok)throw new Error('sheet');
-  const d=compute(parseCSV(await r.text()),new Date());
+  const [r,balanceN]=await Promise.all([fetch(SHEET+'&t='+Date.now()),fetchBalanceN()]);if(!r.ok)throw new Error('sheet');
+  const d=compute(parseCSV(await r.text()),new Date(),balanceN);
   const ready=d.full+d.urgent;
   el.innerHTML='<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:center">'
    +'<div style="background:#dcfce7;color:#14532d;border-radius:16px;padding:14px 6px"><div style="font-size:32px;font-weight:900">'+ready+'</div><div style="font-weight:800">توتال مشحون N</div><div style="font-size:13px">كامل '+d.full+' | مستعجل '+d.urgent+'</div></div>'
