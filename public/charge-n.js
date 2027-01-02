@@ -59,7 +59,7 @@ async function cancelMaintenanceSwap(id){if(!confirm('إلغاء آخر تبدي
 async function fetchBalanceN(){try{const r=await fetch(BALANCE+'&t='+Date.now());if(!r.ok)return NaN;const rows=parseCSV(await r.text());const row=rows.find(x=>x[0]==='المخزن الرئيسي'&&x[3]!=='');return row?parseInt(row[3],10):NaN}catch(e){return NaN}}
 async function loadCharge(id){
  const el=document.getElementById(id);if(!el)return;
- el.innerHTML='<p class="muted">جاري قراءة حركات الشيت…</p>';
+ const hasContent=el.innerHTML.trim().length>0;if(!hasContent)el.innerHTML='<p class="muted">جاري قراءة حركات الشيت…</p>';
  try{
   const [r,balanceN,swaps]=await Promise.all([fetch(SHEET+'&t='+Date.now()),fetchBalanceN(),fetchSwaps()]);if(!r.ok)throw new Error('sheet');
   const data=compute(parseCSV(await r.text()),new Date(),balanceN,swaps);
@@ -82,8 +82,8 @@ async function loadCharge(id){
   }).join('');
   h+='<div style="border:2px solid #f59e0b;background:#fffbeb;border-radius:16px;padding:14px;margin:12px 0"><b>تبديل بطاريات صيانة</b><p class="muted">بدّلت مشحون بفاضي من غير تسجيل فورم؟ دخل العدد وهيتنقص من المشحون ويدخل على الشاحن من دلوقتي.</p><div style="display:grid;grid-template-columns:1fr 1fr;gap:9px"><input type="number" id="swap-count" min="1" max="100" placeholder="عدد N"><button class="big" onclick="addMaintenanceSwap(\''+id+'\')">تبديل صيانة</button></div><button class="ghost" onclick="cancelMaintenanceSwap(\''+id+'\')">إلغاء آخر تبديل</button></div>';
   h+='<button class="ghost" onclick="loadCharge(\''+id+'\')">تحديث النسبة</button>';
-  el.innerHTML=h;
- }catch(e){el.innerHTML='<p class="err">مش قادر أقرأ الشيت دلوقتي. اتأكد من النت ودوس تحديث.</p><button class="ghost" onclick="loadCharge(\''+id+'\')">تحديث النسبة</button>'}
+  const swapInput=document.getElementById('swap-count');const swapValue=swapInput?swapInput.value:'';const scrollY=window.scrollY;if(el.innerHTML!==h){el.innerHTML=h;const ni=document.getElementById('swap-count');if(ni&&swapValue)ni.value=swapValue;window.scrollTo(0,scrollY)}
+ }catch(e){if(!hasContent)el.innerHTML='<p class="err">مش قادر أقرأ الشيت دلوقتي. اتأكد من النت ودوس تحديث.</p><button class="ghost" onclick="loadCharge(\''+id+'\')">تحديث النسبة</button>'}
 }
 async function loadChargeTotals(id){
  const el=document.getElementById(id);if(!el)return;
