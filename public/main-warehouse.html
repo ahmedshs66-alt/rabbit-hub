@@ -198,7 +198,7 @@ function summary(){
  for(const kind of kinds())for(const b of blocks[kind]){
   if(!b.place)continue;
   const parts=TYPES.filter(t=>parseInt(b.counts[t]||'0',10)>0).map(t=>b.counts[t]+' '+t);
-  lines.push((kind==='receipt'?'استلام من ':'تسليم إلى ')+esc(b.place)+': '+parts.join(' + '));
+  lines.push((kind==='receipt'?'استلام من ':'تسليم إلى ')+esc(b.place)+': '+(parts.join(' + ')||'أجهزة فقط'));
  }
  const n=fullNotes();if(n)lines.push('<b>ملاحظات:</b> '+esc(n).replace(/\n/g,'<br>'));
  return lines.join('<br>');
@@ -209,7 +209,7 @@ function validate(){
  for(const kind of kinds())for(const b of blocks[kind]){
   const sum=TYPES.reduce((s,t)=>s+parseInt(b.counts[t]||'0',10),0);
   if(sum>0&&!b.place)return 'اختار '+(kind==='receipt'?'هتستلم من مين':'هتسلم لمين')+'.';
-  if(b.place&&sum===0)return 'دخل عدد بطاريات واحد على الأقل لـ'+b.place+'.';
+  const devTotal=TYPES.reduce((x,t)=>x+parseInt(deviceParts()[t]||'0',10),0);if(b.place&&sum===0&&devTotal===0)return 'دخل عدد بطاريات أو أجهزة واحد على الأقل لـ'+b.place+'.';
  }
  const any=kinds().some(kind=>blocks[kind].some(b=>b.place));
  if(!any)return 'اختار مخزن ودخل الأعداد.';
