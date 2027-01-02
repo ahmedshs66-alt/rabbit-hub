@@ -1,6 +1,6 @@
 (function(){
 const SHEET='https://docs.google.com/spreadsheets/d/1PLNhLqtjpNXgOe1Ahdg1hbWoQ6YAubfJY3-Z33bIE5Q/gviz/tq?tqx=out:csv';
-const POINTS=[[0,0],[60,20],[120,50],[180,90],[210,100]];
+const POINTS=[[0,18],[60,44],[120,70],[180,90],[210,95],[240,100]];
 function parseCSV(t){const out=[];let row=[],cell='',q=false;for(let i=0;i<t.length;i++){const ch=t[i];if(q){if(ch==='"'){if(t[i+1]==='"'){cell+='"';i++}else q=false}else cell+=ch}else if(ch==='"')q=true;else if(ch===','){row.push(cell);cell=''}else if(ch==='\n'){row.push(cell);out.push(row);row=[];cell=''}else if(ch!=='\r')cell+=ch}if(cell||row.length){row.push(cell);out.push(row)}return out}
 function parseDate(s){let m=String(s||'').match(/(\d+)\/(\d+)\/(\d+) (\d+):(\d+)(?::(\d+))?/);if(m)return new Date(+m[3],+m[2]-1,+m[1],+m[4],+m[5],+(m[6]||0));m=String(s||'').match(/(\d+)-(\d+)-(\d+) (\d+):(\d+)(?::(\d+))?/);return m?new Date(+m[1],+m[2]-1,+m[3],+m[4],+m[5],+(m[6]||0)):null}
 function percent(mins){if(mins<=0)return 0;for(let i=1;i<POINTS.length;i++){const[a,pa]=POINTS[i-1],[b,pb]=POINTS[i];if(mins<=b)return Math.round(pa+(pb-pa)*(mins-a)/(b-a))}return 100}
@@ -29,13 +29,13 @@ function compute(rows,now){
     if(left<=0)break;
     if(b.registered>e.at||b.remaining<=0)continue;
     // A batch leaves the charger counter 4 hours after charging starts.
-    if(e.at.getTime()>b.start.getTime()+240*60000)continue;
+    if(e.at.getTime()>b.start.getTime()+270*60000)continue;
     const take=Math.min(left,b.remaining);b.remaining-=take;left-=take;
    }
   }
  }
- const active=batches.filter(b=>b.remaining>0&&now>=b.registered&&now.getTime()<=b.start.getTime()+240*60000)
-  .map(b=>{const mins=Math.max(0,(now-b.start)/60000);return{...b,percent:percent(mins),ready90:new Date(b.start.getTime()+180*60000),full:new Date(b.start.getTime()+210*60000),remove:new Date(b.start.getTime()+240*60000)}})
+ const active=batches.filter(b=>b.remaining>0&&now>=b.registered&&now.getTime()<=b.start.getTime()+270*60000)
+  .map(b=>{const mins=Math.max(0,(now-b.start)/60000);return{...b,percent:percent(mins),ready90:new Date(b.start.getTime()+180*60000),full:new Date(b.start.getTime()+210*60000),remove:new Date(b.start.getTime()+270*60000)}})
   .sort((a,b)=>a.start-b.start);
  const sum=f=>active.filter(f).reduce((s,b)=>s+b.remaining,0);
  return{batches:active,total:sum(()=>true),full:sum(b=>b.percent>=100),urgent:sum(b=>b.percent>=90&&b.percent<100),charging:sum(b=>b.percent<90)};
@@ -52,7 +52,7 @@ async function loadCharge(id){
   let h='<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px;margin-bottom:12px">'
    +box(data.full,'جاهز كامل','#dcfce7','#14532d')+box(data.urgent,'جاهز مستعجل','#fef3c7','#78350f')+box(data.charging,'لسه بيشحن','#dbeafe','#1e3a8a')+'</div>'
    +'<p style="font-weight:900;font-size:18px;margin:8px 0">إجمالي اللي على الشاحن: '+data.total+' بطارية N</p>'
-   +'<p class="muted" style="margin-top:0">العداد يبدأ بعد 10 دقائق من تسجيل الاستلام. النسبة تقديرية: ساعة 20%، ساعتين 50%، 3 ساعات 90%، 3 ساعات ونص 100%. الدفعة تخرج من العداد بعد 4 ساعات من بدء الشحن.</p>';
+   +'<p class="muted" style="margin-top:0">العداد يبدأ بعد 10 دقائق من تسجيل الاستلام. البطاريات الراجعة غالبًا 15% إلى 20%. النسبة تقديرية: ساعة 44%، ساعتين 70%، 3 ساعات 90%، 3 ساعات ونص 95%، 4 ساعات 100%. الدفعة تخرج من عداد الشاحن بعد 4 ساعات ونص من بدء الشحن.</p>';
   if(!data.batches.length)h+='<p class="muted">مفيش دفعات N على الشاحن في آخر 4 ساعات حسب الشيت.</p>';
   h+=data.batches.map(b=>{
    const color=b.percent>=100?'#059669':b.percent>=90?'#f59e0b':'#10b981';
