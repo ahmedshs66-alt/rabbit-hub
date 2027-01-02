@@ -62,6 +62,7 @@ footer{text-align:center;color:#7d9687;font-size:14px;margin-top:8px}
 
 <div class="card"><h3>المتاح في المخزن</h3><div id="avail"></div></div>
 
+<div class="card"><h3>الشحن دلوقتي</h3><div id="charge-totals">جاري التحميل…</div><button class="ghost" onclick="show('charge');loadCharge('charge-box')">تفاصيل نسبة شحن البطاريات N</button></div>
 <div class="grid">
 <button class="tile" onclick="goMove('receipt')"><i style="background:#009646">↓</i>الاستلامات</button>
 <button class="tile" onclick="goMove('delivery')"><i style="background:#7b4bb7">↑</i>التسليمات</button>
@@ -499,4 +500,4 @@ setInterval(loadTransit,60000);
 
 
 if('serviceWorker' in navigator)navigator.serviceWorker.getRegistrations().then(rs=>rs.forEach(r=>r.unregister())).catch(()=>{});
-</script></body></html>
+</script><script>loadChargeTotals('charge-totals');setInterval(()=>loadChargeTotals('charge-totals'),60000);</script></body></html>

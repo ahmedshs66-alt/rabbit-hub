@@ -67,6 +67,17 @@ async function loadCharge(id){
   el.innerHTML=h;
  }catch(e){el.innerHTML='<p class="err">مش قادر أقرأ الشيت دلوقتي. اتأكد من النت ودوس تحديث.</p><button class="ghost" onclick="loadCharge(\''+id+'\')">تحديث النسبة</button>'}
 }
-if(typeof window!=='undefined'){window.loadCharge=loadCharge;window.__chargeCompute=compute}
+async function loadChargeTotals(id){
+ const el=document.getElementById(id);if(!el)return;
+ try{
+  const r=await fetch(SHEET+'&t='+Date.now());if(!r.ok)throw new Error('sheet');
+  const d=compute(parseCSV(await r.text()),new Date());
+  const ready=d.full+d.urgent;
+  el.innerHTML='<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:center">'
+   +'<div style="background:#dcfce7;color:#14532d;border-radius:16px;padding:14px 6px"><div style="font-size:32px;font-weight:900">'+ready+'</div><div style="font-weight:800">توتال مشحون N</div><div style="font-size:13px">كامل '+d.full+' | مستعجل '+d.urgent+'</div></div>'
+   +'<div style="background:#dbeafe;color:#1e3a8a;border-radius:16px;padding:14px 6px"><div style="font-size:32px;font-weight:900">'+d.total+'</div><div style="font-weight:800">توتال على الشاحن N</div><div style="font-size:13px">لسه بيشحن '+d.charging+'</div></div></div>';
+ }catch(e){el.innerHTML='<p class="muted">مش قادر أقرأ توتال الشحن دلوقتي.</p>'}
+}
+if(typeof window!=='undefined'){window.loadCharge=loadCharge;window.loadChargeTotals=loadChargeTotals;window.__chargeCompute=compute}
 if(typeof module!=='undefined')module.exports={compute,parseCSV,percent};
 })();
