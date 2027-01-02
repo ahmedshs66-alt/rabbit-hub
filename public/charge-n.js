@@ -92,7 +92,7 @@ async function loadChargeTotals(id){
   const d=compute(parseCSV(await r.text()),new Date(),balanceN,swaps);
   const ready=d.full+d.urgent;
   const weighted=f=>{const rows=d.batches.filter(f);const n=rows.reduce((a,b)=>a+b.remaining,0);return n?Math.round(rows.reduce((a,b)=>a+b.remaining*b.percent,0)/n):0};
-  const chargingPct=weighted(b=>b.percent<90),urgentPct=weighted(b=>b.percent>=90&&b.percent<100);
+  const chargingPct=weighted(b=>b.percent<90),urgentPct=ready?Math.round((d.full*100+d.batches.filter(b=>b.percent>=90&&b.percent<100).reduce((a,b)=>a+b.remaining*b.percent,0))/ready):0;
   el.innerHTML='<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:center">'
    +'<div style="background:#dcfce7;color:#14532d;border-radius:16px;padding:14px 6px"><div style="font-weight:900;font-size:20px">المشحون</div><div style="font-size:38px;font-weight:900">'+ready+'</div><div style="font-size:14px;font-weight:800">'+d.full+' كامل / '+d.urgent+' مستعجل</div><div style="font-size:14px">نسبته '+urgentPct+'%</div></div>'
    +'<div style="background:#dbeafe;color:#1e3a8a;border-radius:16px;padding:14px 6px"><div style="font-weight:900;font-size:20px">جاري الشحن</div><div style="font-size:38px;font-weight:900">'+d.charging+'</div><div style="font-size:15px;font-weight:800">النسبة المئوية '+chargingPct+'%</div></div></div>';
