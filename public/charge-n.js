@@ -30,8 +30,8 @@ function compute(rows,now,balanceN,swaps){
    for(const b of batches){
     if(left<=0)break;
     if(b.registered>e.at||b.remaining<=0)continue;
-    // A batch leaves the charger counter 4 hours after charging starts.
-    if(e.at.getTime()>b.start.getTime()+240*60000)continue;
+    // FIFO across every batch, including fully charged older batches:
+    // deliveries consume charged stock before batteries still charging.
     const take=Math.min(left,b.remaining);b.remaining-=take;left-=take;
    }
   }
