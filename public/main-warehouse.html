@@ -71,6 +71,7 @@ footer{text-align:center;color:#7d9687;font-size:14px;margin-top:8px}
 <button class="tile" onclick="show('log')"><i style="background:#25be64">✉</i>تبليغ واتساب</button>
 <button class="tile" onclick="show('log')"><i style="background:#5a6978">☰</i>سجل الشفت</button>
 <button class="tile" onclick="show('transit');loadTransit()"><i style="background:#f08c00">⇄</i>في الطريق</button>
+<button class="tile" onclick="show('charge');loadCharge('charge-box')"><i style="background:#059669">%</i>نسبة شحن البطاريات N</button>
 <button class="tile" onclick="show('trips')"><i style="background:#008cc1">▦</i>جدول الطلعات</button>
 <button class="tile" onclick="show('alarm')"><i style="background:#e91e63">♪</i>منبه الطلعات</button>
 <button class="tile" onclick="show('sheet')"><i style="background:#0f9d58">▦</i>شيت المدير</button>
@@ -127,6 +128,7 @@ footer{text-align:center;color:#7d9687;font-size:14px;margin-top:8px}
 </div></div>
 <div class="screen" id="screen-transit"><button class="back" onclick="show('home')">→ رجوع</button><div class="card"><h3>جاي لي في الطريق</h3><div id="transit-in">جاري التحميل…</div></div><div class="card"><h3>طالع من عندي</h3><div id="transit-out">جاري التحميل…</div></div></div>
 <div class="screen" id="screen-trips"><button class="back" onclick="show('home')">→ رجوع</button><div class="card"><h3>جدول الطلعات</h3><img src="/trip-plan.png" style="width:100%;border-radius:16px"></div></div>
+<div class="screen" id="screen-charge"><button class="back" onclick="show('home')">→ رجوع</button><div class="card"><h3>نسبة شحن البطاريات N</h3><div id="charge-box">جاري التحميل…</div></div></div>
 </main>
 
 <div class="modal" id="modal"><div class="sheet">
@@ -138,6 +140,7 @@ footer{text-align:center;color:#7d9687;font-size:14px;margin-top:8px}
 <button class="ghost" id="modal-back" onclick="closeModal()">رجوع للتعديل</button>
 </div></div>
 
+<script src="/charge-n.js"></script>
 <script>
 const TYPES=['S','C','N','Y'];
 const COLORS={S:'#009646',C:'#00a0be',N:'#8b5cf6',Y:'#f08c00'};

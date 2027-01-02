@@ -1,0 +1,72 @@
+(function(){
+const SHEET='https://docs.google.com/spreadsheets/d/1PLNhLqtjpNXgOe1Ahdg1hbWoQ6YAubfJY3-Z33bIE5Q/gviz/tq?tqx=out:csv';
+const POINTS=[[0,0],[60,20],[120,50],[180,90],[210,100]];
+function parseCSV(t){const out=[];let row=[],cell='',q=false;for(let i=0;i<t.length;i++){const ch=t[i];if(q){if(ch==='"'){if(t[i+1]==='"'){cell+='"';i++}else q=false}else cell+=ch}else if(ch==='"')q=true;else if(ch===','){row.push(cell);cell=''}else if(ch==='\n'){row.push(cell);out.push(row);row=[];cell=''}else if(ch!=='\r')cell+=ch}if(cell||row.length){row.push(cell);out.push(row)}return out}
+function parseDate(s){let m=String(s||'').match(/(\d+)\/(\d+)\/(\d+) (\d+):(\d+)(?::(\d+))?/);if(m)return new Date(+m[3],+m[2]-1,+m[1],+m[4],+m[5],+(m[6]||0));m=String(s||'').match(/(\d+)-(\d+)-(\d+) (\d+):(\d+)(?::(\d+))?/);return m?new Date(+m[1],+m[2]-1,+m[3],+m[4],+m[5],+(m[6]||0)):null}
+function percent(mins){if(mins<=0)return 0;for(let i=1;i<POINTS.length;i++){const[a,pa]=POINTS[i-1],[b,pb]=POINTS[i];if(mins<=b)return Math.round(pa+(pb-pa)*(mins-a)/(b-a))}return 100}
+function compute(rows,now){
+ const head=rows[0]||[];const events=[];
+ for(let r=1;r<rows.length;r++){
+  const at=parseDate(rows[r][0]);if(!at||at>now)continue;
+  const byPlace={};
+  head.forEach((h,i)=>{
+   const m=String(h||'').match(/^(استلام من|تسليم إلى) (.+) - N$/);if(!m)return;
+   const n=parseInt(rows[r][i]||'0',10);if(!(n>0))return;
+   const kind=m[1]==='استلام من'?'receipt':'delivery';const place=m[2];
+   const key=kind+'|'+place;byPlace[key]=(byPlace[key]||0)+n;
+  });
+  Object.entries(byPlace).forEach(([key,count])=>{const[kind,place]=key.split('|');events.push({at,kind,place,count})});
+ }
+ events.sort((a,b)=>a.at-b.at||(a.kind==='receipt'?-1:1));
+ const batches=[];
+ for(const e of events){
+  if(e.kind==='receipt'){
+   if(e.place==='رصيد افتتاحي أو مورد')continue;
+   batches.push({place:e.place,registered:e.at,start:new Date(e.at.getTime()+10*60000),original:e.count,remaining:e.count});
+  }else{
+   let left=e.count;
+   for(const b of batches){
+    if(left<=0)break;
+    if(b.registered>e.at||b.remaining<=0)continue;
+    // A batch leaves the charger counter 4 hours after charging starts.
+    if(e.at.getTime()>b.start.getTime()+240*60000)continue;
+    const take=Math.min(left,b.remaining);b.remaining-=take;left-=take;
+   }
+  }
+ }
+ const active=batches.filter(b=>b.remaining>0&&now>=b.registered&&now.getTime()<=b.start.getTime()+240*60000)
+  .map(b=>{const mins=Math.max(0,(now-b.start)/60000);return{...b,percent:percent(mins),ready90:new Date(b.start.getTime()+180*60000),full:new Date(b.start.getTime()+210*60000),remove:new Date(b.start.getTime()+240*60000)}})
+  .sort((a,b)=>a.start-b.start);
+ const sum=f=>active.filter(f).reduce((s,b)=>s+b.remaining,0);
+ return{batches:active,total:sum(()=>true),full:sum(b=>b.percent>=100),urgent:sum(b=>b.percent>=90&&b.percent<100),charging:sum(b=>b.percent<90)};
+}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function time(d){return d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}
+async function loadCharge(id){
+ const el=document.getElementById(id);if(!el)return;
+ el.innerHTML='<p class="muted">جاري قراءة حركات الشيت…</p>';
+ try{
+  const r=await fetch(SHEET+'&t='+Date.now());if(!r.ok)throw new Error('sheet');
+  const data=compute(parseCSV(await r.text()),new Date());
+  const box=(n,label,bg,fg)=>'<div style="background:'+bg+';color:'+fg+';border-radius:16px;padding:14px 4px;text-align:center"><div style="font-size:30px;font-weight:900">'+n+'</div><div style="font-weight:800;font-size:14px">'+label+'</div></div>';
+  let h='<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px;margin-bottom:12px">'
+   +box(data.full,'جاهز كامل','#dcfce7','#14532d')+box(data.urgent,'جاهز مستعجل','#fef3c7','#78350f')+box(data.charging,'لسه بيشحن','#dbeafe','#1e3a8a')+'</div>'
+   +'<p style="font-weight:900;font-size:18px;margin:8px 0">إجمالي اللي على الشاحن: '+data.total+' بطارية N</p>'
+   +'<p class="muted" style="margin-top:0">العداد يبدأ بعد 10 دقائق من تسجيل الاستلام. النسبة تقديرية: ساعة 20%، ساعتين 50%، 3 ساعات 90%، 3 ساعات ونص 100%. الدفعة تخرج من العداد بعد 4 ساعات من بدء الشحن.</p>';
+  if(!data.batches.length)h+='<p class="muted">مفيش دفعات N على الشاحن في آخر 4 ساعات حسب الشيت.</p>';
+  h+=data.batches.map(b=>{
+   const color=b.percent>=100?'#059669':b.percent>=90?'#f59e0b':'#10b981';
+   const note=b.percent>=100?'جاهزة تطلع دلوقتي':b.percent>=90?'ينفع تطلع مستعجل دلوقتي':'يوصل للمستعجل '+time(b.ready90)+' | جاهز كامل '+time(b.full);
+   return '<div style="border:1px solid #dfe9e1;border-radius:16px;padding:13px;margin-bottom:10px">'
+    +'<div style="display:flex;justify-content:space-between;gap:10px"><b>'+esc(b.place)+' | '+b.remaining+' N</b><b dir="ltr">'+b.percent+'%</b></div>'
+    +(b.remaining!==b.original?'<div class="muted" style="font-size:13px">أصل الدفعة '+b.original+'، والباقي على الشاحن '+b.remaining+'</div>':'')
+    +'<div style="height:11px;background:#e5ece7;border-radius:99px;overflow:hidden;margin:9px 0"><div style="height:100%;width:'+b.percent+'%;background:'+color+'"></div></div>'
+    +'<div class="muted" style="font-size:14px;line-height:1.7">اتسجل الاستلام '+time(b.registered)+' | بدأ الشحن '+time(b.start)+'<br>'+note+'</div></div>';
+  }).join('');
+  h+='<button class="ghost" onclick="loadCharge(\''+id+'\')">تحديث النسبة</button>';
+  el.innerHTML=h;
+ }catch(e){el.innerHTML='<p class="err">مش قادر أقرأ الشيت دلوقتي. اتأكد من النت ودوس تحديث.</p><button class="ghost" onclick="loadCharge(\''+id+'\')">تحديث النسبة</button>'}
+}
+if(typeof window!=='undefined'){window.loadCharge=loadCharge;window.__chargeCompute=compute}
+if(typeof module!=='undefined')module.exports={compute,parseCSV,percent};
+})();
