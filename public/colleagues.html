@@ -261,12 +261,36 @@ function notifyText(){
  const n=fullNotes().replace('أجهزة استلام:','أجهزة:').replace('أجهزة تسليم:','أجهزة:');if(n)lines.push(n);
  return lines.join('\n');
 }
-function review(){
+async function receiptMismatch(){
+ const branches=['المقطم','وسط البلد','مصر الجديدة','المعادي','الرحاب','المنصورة','حلوان','الاسكندرية'];
+ const entered=blocks.receipt.filter(b=>branches.includes(b.place));
+ if(!entered.length)return '';
+ const url='https://docs.google.com/spreadsheets/d/1PLNhLqtjpNXgOe1Ahdg1hbWoQ6YAubfJY3-Z33bIE5Q/gviz/tq?tqx=out:csv&sheet='+encodeURIComponent('الشحنات')+'&t='+Date.now();
+ const text=await (await fetch(url)).text();
+ const rows=text.trim().split('\n').slice(1).map(l=>l.split('","').map(x=>x.replace(/^"|"$/g,'')));
+ const warnings=[];
+ for(const b of entered){
+  const ship=rows.filter(r=>String(r[0]).startsWith('RT-')&&r[1]===b.place&&r[8]==='في الطريق').pop();
+  const enteredText=TYPES.filter(t=>+b.counts[t]>0).map(t=>b.counts[t]+' '+t).join(' + ')||'أجهزة فقط';
+  if(!ship){warnings.push(b.place+': الحركة دي مش مسجلة على الفورم كشحنة راجعة في الطريق. أنت مدخل '+enteredText+'.');continue}
+  const form={S:+ship[4]||0,C:+ship[5]||0,N:+ship[6]||0,Y:+ship[7]||0};
+  const differs=TYPES.some(t=>(+b.counts[t]||0)!==form[t]);
+  if(differs){const formText=TYPES.filter(t=>form[t]>0).map(t=>form[t]+' '+t).join(' + ');warnings.push(b.place+': المسجل على الفورم '+formText+'، وأنت مدخل '+enteredText+'.')}
+ }
+ return warnings.join('<br>');
+}
+async function review(){
  const e=validate();$('err').textContent=e;if(e)return;
  localStorage.setItem('mw_name_col',$('name').value.trim());
- $('modal-title').textContent='راجع قبل الإرسال';
- $('modal-body').innerHTML=summary();
- $('modal-send').style.display='block';$('modal-send').disabled=false;$('modal-send').textContent='تأكيد وإرسال';
+ let mismatch='';
+ if(mode!=='delivery'){
+  $('err').textContent='بقارن الاستلام بالمسجل على الفورم…';
+  try{mismatch=await receiptMismatch()}catch(x){mismatch='مش قادر أتحقق من الفورم دلوقتي بسبب الاتصال.'}
+  $('err').textContent='';
+ }
+ $('modal-title').textContent=mismatch?'تنبيه: استلام مخالف':'راجع قبل الإرسال';
+ $('modal-body').innerHTML=(mismatch?'<b style="color:#b3261e">'+mismatch+'</b><br><br>لو العدد اللي مدخله هو الصح فعلًا، دوس «استلام مخالف وإرسال». لو غلط، ارجع عدّل الرقم.<br><br>':'')+summary();
+ $('modal-send').style.display='block';$('modal-send').disabled=false;$('modal-send').textContent=mismatch?'استلام مخالف وإرسال':'تأكيد وإرسال';
  $('modal-wa').innerHTML='';$('modal-back').textContent='رجوع للتعديل';
  $('modal').classList.add('open');
 }
