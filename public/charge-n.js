@@ -39,10 +39,17 @@ function compute(rows,now,balanceN,swaps){
  const active=batches.filter(b=>b.remaining>0&&now>=b.registered&&now.getTime()<=b.start.getTime()+240*60000)
   .map(b=>{const mins=Math.max(0,(now-b.start)/60000);return{...b,percent:percent(mins),ready90:new Date(b.start.getTime()+180*60000),full:new Date(b.start.getTime()+210*60000),remove:new Date(b.start.getTime()+240*60000)}})
   .sort((a,b)=>a.start-b.start);
- const sum=f=>active.filter(f).reduce((s,b)=>s+b.remaining,0);
+ // Reconcile with the real warehouse balance: active batches can never
+ // exceed the N actually in the warehouse (sheet caches can lag a delivery).
+ if(Number.isFinite(balanceN)){
+  let excess=active.reduce((sum,b)=>sum+b.remaining,0)-balanceN;
+  for(const b of active){if(excess<=0)break;const take=Math.min(excess,b.remaining);b.remaining-=take;excess-=take}
+ }
+ const live=active.filter(b=>b.remaining>0);
+ const sum=f=>live.filter(f).reduce((s,b)=>s+b.remaining,0);
  const total=sum(()=>true),urgent=sum(b=>b.percent>=90&&b.percent<100),charging=sum(b=>b.percent<90);
  const olderFull=Number.isFinite(balanceN)?Math.max(0,balanceN-total):0;
- return{batches:active,total,warehouseTotal:Number.isFinite(balanceN)?balanceN:total,olderFull,full:sum(b=>b.percent>=100)+olderFull,urgent,charging};
+ return{batches:live,total,warehouseTotal:Number.isFinite(balanceN)?balanceN:total,olderFull,full:sum(b=>b.percent>=100)+olderFull,urgent,charging};
 }
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function time(d){return d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}
