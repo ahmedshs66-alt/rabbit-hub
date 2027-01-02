@@ -29,13 +29,13 @@ function compute(rows,now){
     if(left<=0)break;
     if(b.registered>e.at||b.remaining<=0)continue;
     // A batch leaves the charger counter 4 hours after charging starts.
-    if(e.at.getTime()>b.start.getTime()+270*60000)continue;
+    if(e.at.getTime()>b.start.getTime()+240*60000)continue;
     const take=Math.min(left,b.remaining);b.remaining-=take;left-=take;
    }
   }
  }
- const active=batches.filter(b=>b.remaining>0&&now>=b.registered&&now.getTime()<=b.start.getTime()+270*60000)
-  .map(b=>{const mins=Math.max(0,(now-b.start)/60000);return{...b,percent:percent(mins),ready90:new Date(b.start.getTime()+180*60000),full:new Date(b.start.getTime()+210*60000),remove:new Date(b.start.getTime()+270*60000)}})
+ const active=batches.filter(b=>b.remaining>0&&now>=b.registered&&now.getTime()<=b.start.getTime()+240*60000)
+  .map(b=>{const mins=Math.max(0,(now-b.start)/60000);return{...b,percent:percent(mins),ready90:new Date(b.start.getTime()+180*60000),full:new Date(b.start.getTime()+210*60000),remove:new Date(b.start.getTime()+240*60000)}})
   .sort((a,b)=>a.start-b.start);
  const sum=f=>active.filter(f).reduce((s,b)=>s+b.remaining,0);
  return{batches:active,total:sum(()=>true),full:sum(b=>b.percent>=100),urgent:sum(b=>b.percent>=90&&b.percent<100),charging:sum(b=>b.percent<90)};
@@ -54,7 +54,7 @@ async function loadCharge(id){
    +'<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px;margin-bottom:12px">'
    +box(data.full,'جاهز كامل','#dcfce7','#14532d')+box(data.urgent,'جاهز مستعجل','#fef3c7','#78350f')+box(data.charging,'لسه بيشحن','#dbeafe','#1e3a8a')+'</div>'
    +'<p style="font-weight:900;font-size:18px;margin:8px 0">توتال المخزن من دفعات الشحن: '+data.total+' بطارية N</p>'
-   +'<p class="muted" style="margin-top:0">العداد يبدأ بعد 10 دقائق من تسجيل الاستلام. البطاريات الراجعة غالبًا 15% إلى 20%. النسبة تقديرية: ساعة 42%، ساعتين 68%، 3 ساعات 90%، 3 ساعات ونص 95%، 4 ساعات 100%. الدفعة تخرج من عداد الشاحن بعد 4 ساعات ونص من بدء الشحن.</p>';
+   +'<p class="muted" style="margin-top:0">العداد يبدأ بعد 10 دقائق من تسجيل الاستلام. البطاريات الراجعة غالبًا 15% إلى 20%. النسبة تقديرية: ساعة 42%، ساعتين 68%، 3 ساعات 90%، 3 ساعات ونص 95%، 4 ساعات 100%. الدفعة تخرج من عداد الشاحن بعد 4 ساعات من بدء الشحن.</p>';
   if(!data.batches.length)h+='<p class="muted">مفيش دفعات N على الشاحن في آخر 4 ساعات حسب الشيت.</p>';
   h+=data.batches.map(b=>{
    const color=b.percent>=100?'#059669':b.percent>=90?'#f59e0b':'#10b981';
