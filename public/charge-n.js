@@ -64,8 +64,8 @@ async function loadCharge(id){
   const [r,balanceN,swaps]=await Promise.all([fetch(SHEET+'&t='+Date.now()),fetchBalanceN(),fetchSwaps()]);if(!r.ok)throw new Error('sheet');
   const data=compute(parseCSV(await r.text()),new Date(),balanceN,swaps);
   const box=(n,label,bg,fg)=>'<div style="background:'+bg+';color:'+fg+';border-radius:16px;padding:14px 4px;text-align:center"><div style="font-size:30px;font-weight:900">'+n+'</div><div style="font-weight:800;font-size:14px">'+label+'</div></div>';
-  let h='<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px;margin-bottom:10px">'
-   +box(data.warehouseTotal,'توتال المخزن N','#e0f2fe','#075985')+box(data.full+data.urgent,'مشحون N','#dcfce7','#14532d')+box(data.total,'على الشاحن N','#dbeafe','#1e3a8a')+'</div>'
+  let h='<div style="display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:10px">'
+   +box(data.warehouseTotal,'توتال المخزن N','#e0f2fe','#075985')+box(data.total,'على الشاحن N','#dbeafe','#1e3a8a')+'</div>'
    +'<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px;margin-bottom:12px">'
    +box(data.full,'جاهز كامل','#dcfce7','#14532d')+box(data.urgent,'جاهز مستعجل','#fef3c7','#78350f')+box(data.charging,'لسه بيشحن','#dbeafe','#1e3a8a')+'</div>'
    + '<p style="font-weight:900;font-size:18px;margin:8px 0">توتال المخزن N: '+data.warehouseTotal+' | على الشاحن: '+data.total+' | مشحون جاهز: '+(data.full+data.urgent)+'</p>'
