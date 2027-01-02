@@ -5,7 +5,7 @@ const POINTS=[[0,15],[60,42],[120,68],[180,90],[210,95],[240,100]];
 function parseCSV(t){const out=[];let row=[],cell='',q=false;for(let i=0;i<t.length;i++){const ch=t[i];if(q){if(ch==='"'){if(t[i+1]==='"'){cell+='"';i++}else q=false}else cell+=ch}else if(ch==='"')q=true;else if(ch===','){row.push(cell);cell=''}else if(ch==='\n'){row.push(cell);out.push(row);row=[];cell=''}else if(ch!=='\r')cell+=ch}if(cell||row.length){row.push(cell);out.push(row)}return out}
 function parseDate(s){let m=String(s||'').match(/(\d+)\/(\d+)\/(\d+) (\d+):(\d+)(?::(\d+))?/);if(m)return new Date(+m[3],+m[2]-1,+m[1],+m[4],+m[5],+(m[6]||0));m=String(s||'').match(/(\d+)-(\d+)-(\d+) (\d+):(\d+)(?::(\d+))?/);return m?new Date(+m[1],+m[2]-1,+m[3],+m[4],+m[5],+(m[6]||0)):null}
 function percent(mins){if(mins<=0)return POINTS[0][1];for(let i=1;i<POINTS.length;i++){const[a,pa]=POINTS[i-1],[b,pb]=POINTS[i];if(mins<=b)return Math.round(pa+(pb-pa)*(mins-a)/(b-a))}return 100}
-function compute(rows,now,balanceN){
+function compute(rows,now,balanceN,swaps){
  const head=rows[0]||[];const events=[];
  for(let r=1;r<rows.length;r++){
   const at=parseDate(rows[r][0]);if(!at||at>now)continue;
@@ -18,12 +18,13 @@ function compute(rows,now,balanceN){
   });
   Object.entries(byPlace).forEach(([key,count])=>{const[kind,place]=key.split('|');events.push({at,kind,place,count})});
  }
+ (swaps||[]).forEach(sw=>{const at=new Date(sw.at);if(at<=now&&sw.count>0)events.push({at,kind:'receipt',place:'تبديل صيانة',count:sw.count,swap:true})});
  events.sort((a,b)=>a.at-b.at||(a.kind==='receipt'?-1:1));
  const batches=[];
  for(const e of events){
   if(e.kind==='receipt'){
    if(e.place==='رصيد افتتاحي أو مورد')continue;
-   batches.push({place:e.place,registered:e.at,start:new Date(e.at.getTime()+10*60000),original:e.count,remaining:e.count});
+   batches.push({place:e.place,registered:e.at,start:new Date(e.at.getTime()+(e.swap?0:10*60000)),original:e.count,remaining:e.count});
   }else{
    let left=e.count;
    for(const b of batches){
@@ -45,13 +46,16 @@ function compute(rows,now,balanceN){
 }
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function time(d){return d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}
+async function fetchSwaps(){try{const r=await fetch('/api/maintenance-swaps?t='+Date.now());if(!r.ok)return[];const d=await r.json();return d.swaps||[]}catch(e){return[]}}
+async function addMaintenanceSwap(id){const input=document.getElementById('swap-count');const count=parseInt(input&&input.value,10);if(!(count>=1&&count<=100)){alert('دخل عدد صحيح من 1 إلى 100');return}if(!confirm('تبديل '+count+' بطارية N مشحونة ببطاريات فاضية من الصيانة؟'))return;const r=await fetch('/api/maintenance-swaps',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({count})});if(!r.ok){alert('مش قادر أحفظ التبديل دلوقتي');return}loadCharge(id);if(window.loadChargeTotals)loadChargeTotals('charge-totals')}
+async function cancelMaintenanceSwap(id){if(!confirm('إلغاء آخر تبديل صيانة؟'))return;await fetch('/api/maintenance-swaps/last',{method:'DELETE'});loadCharge(id);if(window.loadChargeTotals)loadChargeTotals('charge-totals')}
 async function fetchBalanceN(){try{const r=await fetch(BALANCE+'&t='+Date.now());if(!r.ok)return NaN;const rows=parseCSV(await r.text());const row=rows.find(x=>x[0]==='المخزن الرئيسي'&&x[3]!=='');return row?parseInt(row[3],10):NaN}catch(e){return NaN}}
 async function loadCharge(id){
  const el=document.getElementById(id);if(!el)return;
  el.innerHTML='<p class="muted">جاري قراءة حركات الشيت…</p>';
  try{
-  const [r,balanceN]=await Promise.all([fetch(SHEET+'&t='+Date.now()),fetchBalanceN()]);if(!r.ok)throw new Error('sheet');
-  const data=compute(parseCSV(await r.text()),new Date(),balanceN);
+  const [r,balanceN,swaps]=await Promise.all([fetch(SHEET+'&t='+Date.now()),fetchBalanceN(),fetchSwaps()]);if(!r.ok)throw new Error('sheet');
+  const data=compute(parseCSV(await r.text()),new Date(),balanceN,swaps);
   const box=(n,label,bg,fg)=>'<div style="background:'+bg+';color:'+fg+';border-radius:16px;padding:14px 4px;text-align:center"><div style="font-size:30px;font-weight:900">'+n+'</div><div style="font-weight:800;font-size:14px">'+label+'</div></div>';
   let h='<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px;margin-bottom:10px">'
    +box(data.warehouseTotal,'توتال المخزن N','#e0f2fe','#075985')+box(data.full+data.urgent,'مشحون N','#dcfce7','#14532d')+box(data.total,'على الشاحن N','#dbeafe','#1e3a8a')+'</div>'
@@ -69,6 +73,7 @@ async function loadCharge(id){
     +'<div style="height:11px;background:#e5ece7;border-radius:99px;overflow:hidden;margin:9px 0"><div style="height:100%;width:'+b.percent+'%;background:'+color+'"></div></div>'
     +'<div class="muted" style="font-size:14px;line-height:1.7">اتسجل الاستلام '+time(b.registered)+' | بدأ الشحن '+time(b.start)+'<br>'+note+'</div></div>';
   }).join('');
+  h+='<div style="border:2px solid #f59e0b;background:#fffbeb;border-radius:16px;padding:14px;margin:12px 0"><b>تبديل بطاريات صيانة</b><p class="muted">بدّلت مشحون بفاضي من غير تسجيل فورم؟ دخل العدد وهيتنقص من المشحون ويدخل على الشاحن من دلوقتي.</p><div style="display:grid;grid-template-columns:1fr 1fr;gap:9px"><input type="number" id="swap-count" min="1" max="100" placeholder="عدد N"><button class="big" onclick="addMaintenanceSwap(\''+id+'\')">تبديل صيانة</button></div><button class="ghost" onclick="cancelMaintenanceSwap(\''+id+'\')">إلغاء آخر تبديل</button></div>';
   h+='<button class="ghost" onclick="loadCharge(\''+id+'\')">تحديث النسبة</button>';
   el.innerHTML=h;
  }catch(e){el.innerHTML='<p class="err">مش قادر أقرأ الشيت دلوقتي. اتأكد من النت ودوس تحديث.</p><button class="ghost" onclick="loadCharge(\''+id+'\')">تحديث النسبة</button>'}
@@ -76,14 +81,14 @@ async function loadCharge(id){
 async function loadChargeTotals(id){
  const el=document.getElementById(id);if(!el)return;
  try{
-  const [r,balanceN]=await Promise.all([fetch(SHEET+'&t='+Date.now()),fetchBalanceN()]);if(!r.ok)throw new Error('sheet');
-  const d=compute(parseCSV(await r.text()),new Date(),balanceN);
+  const [r,balanceN,swaps]=await Promise.all([fetch(SHEET+'&t='+Date.now()),fetchBalanceN(),fetchSwaps()]);if(!r.ok)throw new Error('sheet');
+  const d=compute(parseCSV(await r.text()),new Date(),balanceN,swaps);
   const ready=d.full+d.urgent;
   el.innerHTML='<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:center">'
    +'<div style="background:#dcfce7;color:#14532d;border-radius:16px;padding:14px 6px"><div style="font-size:32px;font-weight:900">'+ready+'</div><div style="font-weight:800">توتال مشحون N</div><div style="font-size:13px">كامل '+d.full+' | مستعجل '+d.urgent+'</div></div>'
    +'<div style="background:#dbeafe;color:#1e3a8a;border-radius:16px;padding:14px 6px"><div style="font-size:32px;font-weight:900">'+d.total+'</div><div style="font-weight:800">توتال على الشاحن N</div><div style="font-size:13px">لسه بيشحن '+d.charging+'</div></div></div>';
  }catch(e){el.innerHTML='<p class="muted">مش قادر أقرأ توتال الشحن دلوقتي.</p>'}
 }
-if(typeof window!=='undefined'){window.loadCharge=loadCharge;window.loadChargeTotals=loadChargeTotals;window.__chargeCompute=compute}
+if(typeof window!=='undefined'){window.loadCharge=loadCharge;window.loadChargeTotals=loadChargeTotals;window.addMaintenanceSwap=addMaintenanceSwap;window.cancelMaintenanceSwap=cancelMaintenanceSwap;window.__chargeCompute=compute}
 if(typeof module!=='undefined')module.exports={compute,parseCSV,percent};
 })();
