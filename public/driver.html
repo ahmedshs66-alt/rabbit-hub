@@ -1,0 +1,22 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>تتبع السواق</title><style>body{font-family:system-ui,Arial,sans-serif;background:#eef7f0;margin:0;padding:20px;color:#16342a}.card{max-width:480px;margin:40px auto;background:#fff;border-radius:24px;padding:28px;text-align:center;box-shadow:0 8px 30px #0001}h1{font-size:30px}p{font-size:20px;line-height:1.7;color:#456}button{width:100%;padding:22px;border:0;border-radius:18px;background:#009646;color:#fff;font-size:26px;font-weight:900}#status{font-size:22px;font-weight:800;margin-top:20px}.ok{color:#16a34a}.err{color:#dc2626}</style></head><body><div class="card"><h1>تتبع الشحنة</h1><p>دوس الزرار الأخضر مرة واحدة، واسمح بالموقع.<br>خلي الداتا والـGPS شغالين وسيب الصفحة مفتوحة.</p><button id="start">ابدأ مشاركة الموقع</button><div id="status"></div></div><script>
+const token=new URLSearchParams(location.search).get('t')||'';
+const status=document.getElementById('status');let watch=null,last=0;
+async function send(pos){
+ const now=Date.now();if(now-last<10000)return;last=now;
+ try{
+  const r=await fetch('/api/driver-location',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,lat:pos.coords.latitude,lng:pos.coords.longitude,accuracy:pos.coords.accuracy})});
+  const j=await r.json();
+  status.className=r.ok?'ok':'err';
+  status.textContent=r.ok?('تمام يا '+(j.name||'')+'، الموقع شغال ✓'):'اللينك مش صحيح، كلم المخزن';
+ }catch(e){status.className='err';status.textContent='مفيش نت دلوقتي، خلي الداتا شغالة'}
+}
+document.getElementById('start').onclick=async()=>{
+ if(!navigator.geolocation){status.className='err';status.textContent='الموبايل مش داعم الموقع';return}
+ status.textContent='جاري تشغيل الموقع…';
+ try{if(navigator.wakeLock)await navigator.wakeLock.request('screen')}catch(e){}
+ if(watch!==null)navigator.geolocation.clearWatch(watch);
+ watch=navigator.geolocation.watchPosition(send,e=>{status.className='err';status.textContent='اسمح بالموقع وشغّل الـGPS'}, {enableHighAccuracy:true,maximumAge:5000,timeout:20000});
+};
+if(localStorage.getItem('driver_started')===token)document.getElementById('start').click();
+document.getElementById('start').addEventListener('click',()=>localStorage.setItem('driver_started',token));
+</script></body></html>
