@@ -142,6 +142,7 @@ footer{text-align:center;color:#7d9687;font-size:14px;margin-top:8px}
 </div></div>
 
 <script src="/charge-n.js"></script>
+<script src="/transit.js"></script>
 <script>
 const TYPES=['S','C','N','Y'];
 const COLORS={S:'#009646',C:'#00a0be',N:'#8b5cf6',Y:'#f08c00'};
@@ -500,8 +501,7 @@ async function enableAlarm(){let p='غير مدعومة';if('Notification' in wi
 function alarmTick(){const now=new Date(),cur=now.getHours()*60+now.getMinutes();let next=null;for(const trip of TRIPS){const key=now.toDateString()+trip[0];if(cur===mins(trip[0])-20&&!fired[key]){fired[key]=1;fireAlarm(trip)}if(mins(trip[0])>cur&&!next)next=trip}if(!next)next=TRIPS[0];const el=document.getElementById('alarm-next');if(el)el.textContent='الطلعة الجاية: '+next[1]+' - خروج '+next[0];const list=document.getElementById('alarm-list');if(list)list.innerHTML=TRIPS.map(t=>'<div class="logitem"><b>'+t[0]+'</b> '+t[1]+'</div>').join('')}
 alarmTick();setInterval(alarmTick,20000);
 
-async function loadTransit(){try{const [r1,r2]=await Promise.all([fetch('https://docs.google.com/spreadsheets/d/1PLNhLqtjpNXgOe1Ahdg1hbWoQ6YAubfJY3-Z33bIE5Q/export?format=csv&gid=1497084483'),fetch('https://docs.google.com/spreadsheets/d/1PLNhLqtjpNXgOe1Ahdg1hbWoQ6YAubfJY3-Z33bIE5Q/gviz/tq?tqx=out:csv')]);const rows=(await r1.text()).split('\n').map(l=>l.split(','));const parseCSV=t=>{const out=[];let row=[],cell='',q=false;for(let i=0;i<t.length;i++){const ch=t[i];if(q){if(ch==='"'){if(t[i+1]==='"'){cell+='"';i++}else q=false}else cell+=ch}else if(ch==='"')q=true;else if(ch===','){row.push(cell);cell=''}else if(ch==='\n'){row.push(cell);out.push(row);row=[];cell=''}else if(ch!=='\r')cell+=ch}if(cell||row.length){row.push(cell);out.push(row)}return out};const log=parseCSV(await r2.text());const head=log[0]||[];const now=Date.now();const parseDate=s=>{let m=(s||'').match(/(\d+)\/(\d+)\/(\d+) (\d+):(\d+):(\d+)/);if(m)return new Date(+m[3],+m[2]-1,+m[1],+m[4],+m[5],+m[6]);m=(s||'').match(/(\d+)-(\d+)-(\d+) (\d+):(\d+):(\d+)/);return m?new Date(+m[1],+m[2]-1,+m[3],+m[4],+m[5],+m[6]):null};const pick=(k,dir)=>rows.filter(c=>c[0]&&c[0].includes(k)&&(+c[5]||0)>0).map(c=>{const place=c[0].replace(/.*(?:إلى|من) /,'');const prefix=(dir==='استلام'?'استلام من ':'تسليم إلى ')+place+' - ';const cols=head.map((h,i)=>h.startsWith(prefix)?i:-1).filter(i=>i>=0);let when=null;for(let i=1;i<log.length;i++){const cells=log[i];if(cols.some(j=>(+cells[j]||0)>0)){const d=parseDate(cells[0]);if(d&&d.getTime()<=now&&(!when||d>when))when=d}}const mins=when?Math.max(0,Math.floor((now-when)/60000)):0;const t=when?when.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):'—';const types=['S','C','N','Y'].map((x,i)=>(+c[i+1]||0)>0?'<span dir="ltr">'+c[i+1]+' '+x+'</span>':'').filter(Boolean).join(' + ');return '<div class="logitem"><b>'+c[0]+'</b><br>'+c[5]+' بطارية'+(types?' — '+types:'')+'<br>اتسجلت على الفورم: '+t+'<br>بقالها في الطريق: '+mins+' دقيقة</div>'}).join('')||'<p class="muted">مفيش حاجة في الطريق دلوقتي.</p>';document.getElementById('transit-in').innerHTML=pick('راجع من','استلام');document.getElementById('transit-out').innerHTML=pick('رايح إلى','تسليم')}catch(e){document.getElementById('transit-in').textContent='مش قادر أقرأ الشيت دلوقتي.'}}
-setInterval(loadTransit,60000);
+setInterval(()=>{if(document.getElementById('screen-transit').classList.contains('on'))loadTransit()},60000);
 
 
 
