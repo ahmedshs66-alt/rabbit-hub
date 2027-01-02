@@ -1,6 +1,7 @@
 (function(){
 const URL='https://docs.google.com/spreadsheets/d/1PLNhLqtjpNXgOe1Ahdg1hbWoQ6YAubfJY3-Z33bIE5Q/gviz/tq?tqx=out:csv&sheet=%D8%A7%D9%84%D8%B4%D8%AD%D9%86%D8%A7%D8%AA';
 const MOVE_URL='https://docs.google.com/spreadsheets/d/1PLNhLqtjpNXgOe1Ahdg1hbWoQ6YAubfJY3-Z33bIE5Q/gviz/tq?tqx=out:csv';
+const BRANCH_URL='https://docs.google.com/spreadsheets/d/1PLNhLqtjpNXgOe1Ahdg1hbWoQ6YAubfJY3-Z33bIE5Q/gviz/tq?tqx=out:csv&sheet=Form%20responses%201';
 function parseCSV(t){const out=[];let row=[],cell='',q=false;for(let i=0;i<t.length;i++){const ch=t[i];if(q){if(ch==='"'){if(t[i+1]==='"'){cell+='"';i++}else q=false}else cell+=ch}else if(ch==='"')q=true;else if(ch===','){row.push(cell);cell=''}else if(ch==='\n'){row.push(cell);out.push(row);row=[];cell=''}else if(ch!=='\r')cell+=ch}if(cell||row.length){row.push(cell);out.push(row)}return out}
 function parseDate(s){const m=String(s||'').match(/(\d+)\/(\d+)\/(\d+) (\d+):(\d+)(?::(\d+))?/);if(m)return new Date(+m[3],+m[2]-1,+m[1],+m[4],+m[5],+(m[6]||0));const n=String(s||'').match(/(\d+)-(\d+)-(\d+) (\d+):(\d+)(?::(\d+))?/);return n?new Date(+n[1],+n[2]-1,+n[3],+n[4],+n[5],+(n[6]||0)):null}
 function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -23,9 +24,10 @@ function render(list,incoming){
 async function loadTransit(){
  const inn=document.getElementById('transit-in'),out=document.getElementById('transit-out');if(!inn||!out)return;
  try{
-  const [r,mr]=await Promise.all([fetch(URL+'&t='+Date.now()),fetch(MOVE_URL+'&t='+Date.now())]);if(!r.ok)throw new Error('sheet');
+  const [r,mr,br]=await Promise.all([fetch(URL+'&t='+Date.now()),fetch(MOVE_URL+'&t='+Date.now()),fetch(BRANCH_URL+'&t='+Date.now())]);if(!r.ok)throw new Error('sheet');
   const list=compute(parseCSV(await r.text()),new Date());
   if(mr.ok){const notes={};parseCSV(await mr.text()).slice(1).forEach(row=>{if(row[13]&&row[13].includes('أجهزة'))notes[String(row[0]).trim()]=row[13].replace(/[\u2066\u2069]/g,'')});list.forEach(x=>x.devices=notes[String(x.atText).trim()]||'')}
+  if(br.ok){const bnotes={};parseCSV(await br.text()).slice(1).forEach(row=>{if(row[11]&&/جهاز|أجهزة|اجهزه/.test(row[11]))bnotes[String(row[0]).trim()]=row[11]});list.forEach(x=>{if(x.incoming&&bnotes[String(x.atText).trim()]){const lines=bnotes[String(x.atText).trim()].split(/\n+/).map(v=>v.trim()).filter(Boolean);const start=lines.findIndex(v=>v.includes('تم تسليم'));x.devices='أجهزة جاية: '+(start>=0?lines.slice(start).join(' — '):lines.join(' — '))}})}
   inn.innerHTML=render(list,true);out.innerHTML=render(list,false);
  }catch(e){inn.textContent='مش قادر أقرأ شيت الشحنات دلوقتي.';out.textContent='مش قادر أقرأ شيت الشحنات دلوقتي.'}
 }
