@@ -1,6 +1,6 @@
 (function(){
 let initialHash=null;
-const FILES=[location.pathname,'/transit.js','/charge-n.js','/reports.js','/code-lookup.js','/auto-refresh.js'];
+const FILES=[location.pathname,'/transit.js','/charge-n.js','/reports.js','/code-lookup.js','/presence.js','/auto-refresh.js'];
 async function hashText(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
 async function currentHash(){
  const parts=[];
