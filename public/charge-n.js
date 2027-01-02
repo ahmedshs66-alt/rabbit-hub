@@ -49,9 +49,11 @@ async function loadCharge(id){
   const r=await fetch(SHEET+'&t='+Date.now());if(!r.ok)throw new Error('sheet');
   const data=compute(parseCSV(await r.text()),new Date());
   const box=(n,label,bg,fg)=>'<div style="background:'+bg+';color:'+fg+';border-radius:16px;padding:14px 4px;text-align:center"><div style="font-size:30px;font-weight:900">'+n+'</div><div style="font-weight:800;font-size:14px">'+label+'</div></div>';
-  let h='<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px;margin-bottom:12px">'
+  let h='<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px;margin-bottom:10px">'
+   +box(data.total,'توتال المخزن N','#e0f2fe','#075985')+box(data.full+data.urgent,'مشحون N','#dcfce7','#14532d')+box(data.charging,'على الشاحن N','#dbeafe','#1e3a8a')+'</div>'
+   +'<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px;margin-bottom:12px">'
    +box(data.full,'جاهز كامل','#dcfce7','#14532d')+box(data.urgent,'جاهز مستعجل','#fef3c7','#78350f')+box(data.charging,'لسه بيشحن','#dbeafe','#1e3a8a')+'</div>'
-   +'<p style="font-weight:900;font-size:18px;margin:8px 0">إجمالي اللي على الشاحن: '+data.total+' بطارية N</p>'
+   +'<p style="font-weight:900;font-size:18px;margin:8px 0">توتال المخزن من دفعات الشحن: '+data.total+' بطارية N</p>'
    +'<p class="muted" style="margin-top:0">العداد يبدأ بعد 10 دقائق من تسجيل الاستلام. البطاريات الراجعة غالبًا 15% إلى 20%. النسبة تقديرية: ساعة 42%، ساعتين 68%، 3 ساعات 90%، 3 ساعات ونص 95%، 4 ساعات 100%. الدفعة تخرج من عداد الشاحن بعد 4 ساعات ونص من بدء الشحن.</p>';
   if(!data.batches.length)h+='<p class="muted">مفيش دفعات N على الشاحن في آخر 4 ساعات حسب الشيت.</p>';
   h+=data.batches.map(b=>{
