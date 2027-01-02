@@ -1,13 +1,22 @@
 (function(){
 let initialHash=null;
+const FILES=[location.pathname,'/transit.js','/charge-n.js','/reports.js','/code-lookup.js','/auto-refresh.js'];
 async function hashText(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+async function currentHash(){
+ const parts=[];
+ for(const f of FILES){const r=await fetch(f+'?v='+Date.now(),{cache:'no-store'});parts.push(r.ok?await r.text():'')}
+ return hashText(parts.join('\n---FILE---\n'));
+}
 async function checkVersion(){
  try{
-  const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'});if(!r.ok)return;
-  const h=await hashText(await r.text());
+  const h=await currentHash();
   if(!initialHash){initialHash=h;return}
-  const home=document.getElementById('screen-home');
-  if(h!==initialHash&&home&&home.classList.contains('on'))location.reload();
+  if(h===initialHash)return;
+  const move=document.getElementById('screen-move');
+  if(move&&move.classList.contains('on'))return; // never interrupt entering a movement
+  const current=document.querySelector('.screen.on');
+  if(current)sessionStorage.setItem('restore-screen',current.id.replace('screen-',''));
+  location.reload();
  }catch(e){}
 }
 function refreshData(){
@@ -21,8 +30,11 @@ function refreshData(){
  const reports=document.getElementById('screen-reports');
  if(reports&&reports.classList.contains('on')&&window.buildReport)buildReport();
 }
-window.loadMainBalance=window.loadMainBalance||null;
-setTimeout(checkVersion,3000);
-setInterval(()=>{refreshData();checkVersion()},30000);
+function restore(){
+ const s=sessionStorage.getItem('restore-screen');
+ if(s){sessionStorage.removeItem('restore-screen');setTimeout(()=>{try{show(s);refreshData()}catch(e){}},300)}
+}
+setTimeout(()=>{restore();checkVersion()},1500);
+setInterval(()=>{refreshData();checkVersion()},20000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){refreshData();checkVersion()}});
 })();
