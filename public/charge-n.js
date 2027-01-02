@@ -91,9 +91,11 @@ async function loadChargeTotals(id){
   const [r,balanceN,swaps]=await Promise.all([fetch(SHEET+'&t='+Date.now()),fetchBalanceN(),fetchSwaps()]);if(!r.ok)throw new Error('sheet');
   const d=compute(parseCSV(await r.text()),new Date(),balanceN,swaps);
   const ready=d.full+d.urgent;
+  const weighted=f=>{const rows=d.batches.filter(f);const n=rows.reduce((a,b)=>a+b.remaining,0);return n?Math.round(rows.reduce((a,b)=>a+b.remaining*b.percent,0)/n):0};
+  const chargingPct=weighted(b=>b.percent<90),urgentPct=weighted(b=>b.percent>=90&&b.percent<100);
   el.innerHTML='<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:center">'
-   +'<div style="background:#dcfce7;color:#14532d;border-radius:16px;padding:14px 6px"><div style="font-size:32px;font-weight:900">'+ready+'</div><div style="font-weight:800">توتال مشحون N</div><div style="font-size:13px">كامل '+d.full+' | مستعجل '+d.urgent+'</div></div>'
-   +'<div style="background:#dbeafe;color:#1e3a8a;border-radius:16px;padding:14px 6px"><div style="font-size:32px;font-weight:900">'+d.total+'</div><div style="font-weight:800">توتال على الشاحن N</div><div style="font-size:13px">لسه بيشحن '+d.charging+'</div></div></div>';
+   +'<div style="background:#dcfce7;color:#14532d;border-radius:16px;padding:14px 6px"><div style="font-weight:900;font-size:20px">المشحون</div><div style="font-size:38px;font-weight:900">'+ready+'</div><div style="font-size:14px;font-weight:800">'+d.full+' كامل / '+d.urgent+' مستعجل</div><div style="font-size:14px">نسبته '+urgentPct+'%</div></div>'
+   +'<div style="background:#dbeafe;color:#1e3a8a;border-radius:16px;padding:14px 6px"><div style="font-weight:900;font-size:20px">جاري الشحن</div><div style="font-size:38px;font-weight:900">'+d.charging+'</div><div style="font-size:15px;font-weight:800">النسبة المئوية '+chargingPct+'%</div></div></div>';
  }catch(e){el.innerHTML='<p class="muted">مش قادر أقرأ توتال الشحن دلوقتي.</p>'}
 }
 if(typeof window!=='undefined'){window.loadCharge=loadCharge;window.loadChargeTotals=loadChargeTotals;window.addMaintenanceSwap=addMaintenanceSwap;window.cancelMaintenanceSwap=cancelMaintenanceSwap;window.__chargeCompute=compute}
