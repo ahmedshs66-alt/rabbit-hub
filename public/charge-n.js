@@ -3,7 +3,7 @@ const SHEET='https://docs.google.com/spreadsheets/d/1PLNhLqtjpNXgOe1Ahdg1hbWoQ6Y
 const POINTS=[[0,18],[60,44],[120,70],[180,90],[210,95],[240,100]];
 function parseCSV(t){const out=[];let row=[],cell='',q=false;for(let i=0;i<t.length;i++){const ch=t[i];if(q){if(ch==='"'){if(t[i+1]==='"'){cell+='"';i++}else q=false}else cell+=ch}else if(ch==='"')q=true;else if(ch===','){row.push(cell);cell=''}else if(ch==='\n'){row.push(cell);out.push(row);row=[];cell=''}else if(ch!=='\r')cell+=ch}if(cell||row.length){row.push(cell);out.push(row)}return out}
 function parseDate(s){let m=String(s||'').match(/(\d+)\/(\d+)\/(\d+) (\d+):(\d+)(?::(\d+))?/);if(m)return new Date(+m[3],+m[2]-1,+m[1],+m[4],+m[5],+(m[6]||0));m=String(s||'').match(/(\d+)-(\d+)-(\d+) (\d+):(\d+)(?::(\d+))?/);return m?new Date(+m[1],+m[2]-1,+m[3],+m[4],+m[5],+(m[6]||0)):null}
-function percent(mins){if(mins<=0)return 0;for(let i=1;i<POINTS.length;i++){const[a,pa]=POINTS[i-1],[b,pb]=POINTS[i];if(mins<=b)return Math.round(pa+(pb-pa)*(mins-a)/(b-a))}return 100}
+function percent(mins){if(mins<=0)return POINTS[0][1];for(let i=1;i<POINTS.length;i++){const[a,pa]=POINTS[i-1],[b,pb]=POINTS[i];if(mins<=b)return Math.round(pa+(pb-pa)*(mins-a)/(b-a))}return 100}
 function compute(rows,now){
  const head=rows[0]||[];const events=[];
  for(let r=1;r<rows.length;r++){
