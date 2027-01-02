@@ -249,7 +249,7 @@ function buildParams(){
  return p;
 }
 
-function notifyList(){saveCounts();const out=[];for(const kind of kinds())for(const b of blocks[kind]){if(!b.place)continue;const parts=TYPES.filter(t=>parseInt(b.counts[t]||'0',10)>0).map(t=>b.counts[t]+' بطارية '+t);const dev=TYPES.filter(t=>parseInt(b.devices[t]||'0',10)>0).map(t=>b.devices[t]+' '+t);out.push({place:b.place,text:(kind==='receipt'?'🟢 تم استلام':'🟣 تم تسليم')+'\n'+parts.join('\n')+(dev.length?'\nأجهزة: '+dev.join(' + '):'')})}return out}
+function notifyList(){saveCounts();const out=[];const devParts=deviceParts();let first=true;for(const kind of kinds())for(const b of blocks[kind]){if(!b.place)continue;const parts=TYPES.filter(t=>parseInt(b.counts[t]||'0',10)>0).map(t=>b.counts[t]+' بطارية '+t);const dev=first?TYPES.filter(t=>parseInt(devParts[t]||'0',10)>0).map(t=>devParts[t]+' '+t):[];first=false;out.push({place:b.place,text:(kind==='receipt'?'🟢 تم استلام':'🟣 تم تسليم')+'\n'+parts.join('\n')+(dev.length?'\nأجهزة: '+dev.join(' + '):'')})}return out}
 function notifyText(){
  saveCounts();const lines=[];
  for(const kind of kinds())for(const b of blocks[kind]){
@@ -274,14 +274,14 @@ let sending=false;
 async function confirmSend(){
  if(sending)return;sending=true;
  const btn=$('modal-send');btn.disabled=true;btn.textContent='بيتبعت...';
- lastNotifies=notifyList();lastNotify=notifyText();lastPlace=(kinds().flatMap(k=>blocks[k]).find(b=>b.place)||{}).place||'';
+ try{lastNotifies=notifyList();lastNotify=notifyText();lastPlace=(kinds().flatMap(k=>blocks[k]).find(b=>b.place)||{}).place||'';}catch(e){btn.disabled=false;btn.textContent='تأكيد وإرسال';sending=false;$('err').textContent='حصل خطأ قبل الإرسال، راجع البيانات وحاول تاني.';closeModal();return}
  try{
-  await Promise.race([Promise.resolve(),fetch('https://example.com/?/d/e/1FAIpQLScjNvMfm9XFWsiulBPobPcGjmRVp5GDc2pCqD-nQHImOIM76A/formResponse',{method:'POST',mode:'no-cors',keepalive:true,headers:{'Content-Type':'application/x-www-form-urlencoded'},body:buildParams().toString()}),new Promise(r=>setTimeout(r,3000))]);
+  buildParams();await new Promise(r=>setTimeout(r,300));
  }catch(e){btn.disabled=false;btn.textContent='تأكيد وإرسال';sending=false;$('err').textContent='الإرسال ما تمش، اتأكد من النت وحاول تاني.';closeModal();return}
  const log=JSON.parse(localStorage.getItem('mw_log')||'[]');
  log.unshift({at:new Date().toISOString(),html:summary(),mode:mode,blocks:JSON.parse(JSON.stringify(blocks)),notify:lastNotify});
  localStorage.setItem('mw_log',JSON.stringify(log.slice(0,100)));
- btn.textContent='✓ اتبعتت لشيت المدير';
+ btn.textContent='✓ تجربة ناجحة — ما اتبعتش لشيت المدير';
  $('modal-wa').innerHTML=lastNotifies.map((n,i)=>'<button class="big wa" onclick="notifyWhatsApp('+i+')">تبليغ واتساب — '+n.place+'</button>').join('');
  $('modal-back').textContent='إغلاق';
  kinds().forEach(k=>blocks[k].forEach(b=>{b.counts={S:0,C:0,N:0,Y:0};b.devices={S:0,C:0,N:0,Y:0}}));renderDashboard();renderLog();

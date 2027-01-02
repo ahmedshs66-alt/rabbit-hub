@@ -243,7 +243,7 @@ function buildParams(){
  return p;
 }
 
-function notifyList(){saveCounts();const out=[];for(const kind of kinds())for(const b of blocks[kind]){if(!b.place)continue;const parts=TYPES.filter(t=>parseInt(b.counts[t]||'0',10)>0).map(t=>b.counts[t]+' بطارية '+t);const dev=TYPES.filter(t=>parseInt(b.devices[t]||'0',10)>0).map(t=>b.devices[t]+' '+t);out.push({place:b.place,text:(kind==='receipt'?'🟢 تم استلام':'🟣 تم تسليم')+'\n'+parts.join('\n')+(dev.length?'\nأجهزة: '+dev.join(' + '):'')})}return out}
+function notifyList(){saveCounts();const out=[];const devParts=deviceParts();let first=true;for(const kind of kinds())for(const b of blocks[kind]){if(!b.place)continue;const parts=TYPES.filter(t=>parseInt(b.counts[t]||'0',10)>0).map(t=>b.counts[t]+' بطارية '+t);const dev=first?TYPES.filter(t=>parseInt(devParts[t]||'0',10)>0).map(t=>devParts[t]+' '+t):[];first=false;out.push({place:b.place,text:(kind==='receipt'?'🟢 تم استلام':'🟣 تم تسليم')+'\n'+parts.join('\n')+(dev.length?'\nأجهزة: '+dev.join(' + '):'')})}return out}
 function notifyText(){
  saveCounts();const lines=[];
  for(const kind of kinds())for(const b of blocks[kind]){
@@ -268,10 +268,11 @@ let sending=false;
 async function confirmSend(){
  if(sending)return;sending=true;
  const btn=$('modal-send');btn.disabled=true;btn.textContent='بيتبعت...';
- lastNotifies=notifyList();lastNotify=notifyText();lastPlace=(kinds().flatMap(k=>blocks[k]).find(b=>b.place)||{}).place||'';
+ try{lastNotifies=notifyList();lastNotify=notifyText();lastPlace=(kinds().flatMap(k=>blocks[k]).find(b=>b.place)||{}).place||'';}catch(e){btn.disabled=false;btn.textContent='تأكيد وإرسال';sending=false;$('err').textContent='حصل خطأ قبل الإرسال، راجع البيانات وحاول تاني.';closeModal();return}
  try{
-  await Promise.race([fetch('https://docs.google.com/forms/d/e/1FAIpQLScjNvMfm9XFWsiulBPobPcGjmRVp5GDc2pCqD-nQHImOIM76A/formResponse',{method:'POST',mode:'no-cors',keepalive:true,headers:{'Content-Type':'application/x-www-form-urlencoded'},body:buildParams().toString()}),new Promise(r=>setTimeout(r,3000))]);
- }catch(e){btn.disabled=false;btn.textContent='تأكيد وإرسال';sending=false;$('err').textContent='الإرسال ما تمش، اتأكد من النت وحاول تاني.';closeModal();return}
+  const ctl=new AbortController();const timer=setTimeout(()=>ctl.abort(),15000);
+  try{await fetch('https://docs.google.com/forms/d/e/1FAIpQLScjNvMfm9XFWsiulBPobPcGjmRVp5GDc2pCqD-nQHImOIM76A/formResponse',{method:'POST',mode:'no-cors',keepalive:true,signal:ctl.signal,headers:{'Content-Type':'application/x-www-form-urlencoded'},body:buildParams().toString()})}finally{clearTimeout(timer)}
+ }catch(e){btn.disabled=true;btn.textContent='مش متأكد إنها اتبعتت';sending=false;$('err').textContent='الإرسال مش مؤكد. راجع شيت المدير الأول قبل ما تبعت الحركة تاني عشان متتكررش.';$('modal-back').textContent='إغلاق';return}
  const log=JSON.parse(localStorage.getItem('mw_log_col')||'[]');
  log.unshift({at:new Date().toISOString(),html:summary(),mode:mode,blocks:JSON.parse(JSON.stringify(blocks)),notify:lastNotify});
  localStorage.setItem('mw_log_col',JSON.stringify(log.slice(0,100)));
